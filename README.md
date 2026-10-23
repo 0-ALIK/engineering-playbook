@@ -1,0 +1,173 @@
+# Engineering Playbook
+
+Convenciones para proyectos nuevos, optimizadas para **desarrollo agéntico**: módulos con límites claros, archivos pequeños, nombres predecibles y contexto reducido.
+
+La base está separada en **backend** y **frontend**. Cada proyecto vendoriza solo su lado; un monorepo puede tener los dos, cada uno con su propio `docs/playbook`.
+
+La métrica principal no es cuántas capas existen, sino **cuánto contexto necesita un agente para hacer un cambio correcto**.
+
+## Contenido
+
+### Base (se copia a ambos lados)
+
+| Documento | Qué define | Leer cuando |
+| --- | --- | --- |
+| [base/agents-first.md](base/agents-first.es.md) | Límites entre módulos, contratos, naming, presupuesto de contexto, trabajo en paralelo | Se trabaja con agentes o en paralelo |
+| [base/delivery.md](base/delivery.es.md) | Ramas, commits, PRs, contratos y dependencias | Se integra un cambio |
+
+### Backend
+
+| Documento | Qué define | Leer cuando |
+| --- | --- | --- |
+| [backend/conventions/architecture.md](backend/conventions/architecture.es.md) | Principios, organización, estructura de módulo, responsabilidades, eventos, migraciones | Se crea un módulo o se decide dónde va algo |
+| [backend/conventions/code-conventions.md](backend/conventions/code-conventions.es.md) | Sufijos, tipos, DTOs, errores, configuración, terceros | Se escribe código nuevo |
+| [backend/conventions/testing.md](backend/conventions/testing.es.md) | Niveles, dobles, integración y cobertura | Se agrega o cambia comportamiento |
+| [backend/templates/AGENTS.md](backend/templates/AGENTS.es.md) | Plantilla de `AGENTS.md` raíz | Se inicia un proyecto backend |
+| [backend/templates/module-AGENTS.md](backend/templates/module-AGENTS.es.md) | Plantilla por módulo | Se crea un módulo backend |
+| [backend/examples/module-posts.md](backend/examples/module-posts.es.md) | Implementación de referencia | Hay dudas sobre la forma concreta |
+| [backend/ports/nestjs.md](backend/ports/nestjs.es.md) | Traducción a NestJS | El proyecto usa NestJS |
+
+### Frontend
+
+| Documento | Qué define | Leer cuando |
+| --- | --- | --- |
+| [frontend/conventions/architecture.md](frontend/conventions/architecture.es.md) | Módulos, páginas, widgets, componentes, services, API y límites | Se crea una pantalla o se decide dónde va una pieza |
+| [frontend/conventions/data.md](frontend/conventions/data.es.md) | Consumo de API, estado local, mutaciones, paginación y refetch | Se leen o modifican datos |
+| [frontend/conventions/routing.md](frontend/conventions/routing.es.md) | Tabs como subrutas, modales por query param, carga por ruta | Se agrega una ruta o un modal |
+| [frontend/conventions/testing.md](frontend/conventions/testing.es.md) | Niveles de test por pieza | Se agrega o cambia comportamiento |
+| [frontend/templates/AGENTS.md](frontend/templates/AGENTS.es.md) | Plantilla de `AGENTS.md` raíz | Se inicia una app web o mobile |
+| [frontend/templates/module-AGENTS.md](frontend/templates/module-AGENTS.es.md) | Plantilla por módulo | Se crea un módulo frontend |
+| [frontend/examples/module-projects.md](frontend/examples/module-projects.es.md) | Módulo con lista, tabs y modal por URL | Hay dudas sobre la forma concreta |
+| [frontend/ports/angular.md](frontend/ports/angular.es.md) | Traducción a Angular | El proyecto usa Angular |
+| [frontend/ports/react.md](frontend/ports/react.es.md) | Traducción a React | El proyecto usa React |
+| [frontend/ports/react-native.md](frontend/ports/react-native.es.md) | Traducción a React Native | El proyecto es mobile con React Native |
+
+Cada documento tiene una contraparte inglesa con el mismo nombre y sufijo `.en.md`
+(`architecture.es.md` / `architecture.en.md`). Las tablas enlazan la versión española; el contenido
+y la composición de ambas versiones son equivalentes.
+
+## Arrancar un proyecto nuevo
+
+### Backend
+
+1. Crear la estructura mínima:
+
+   ```text
+   src/
+   ├── modules/
+   ├── platform/
+   └── main.ts
+   ```
+
+2. Vendorizar. El script crea `AGENTS.md` si no existe, copia base + backend y sella la versión:
+
+   ```powershell
+   powershell -File <playbook>\scripts\sync-playbook.ps1 -Target <proyecto> -Stack nestjs -Lang es -Init
+   ```
+
+3. Completar los `{{placeholders}}` de `AGENTS.md`.
+4. Crear el primer módulo con `backend/templates/module-AGENTS.md` como `src/modules/<modulo>/AGENTS.md`.
+
+### Frontend
+
+1. Crear la estructura mínima:
+
+   ```text
+   src/
+   ├── modules/
+   ├── ui/
+   │   └── components/
+   ├── platform/
+   └── main.ts
+   ```
+
+2. Vendorizar con el stack del proyecto:
+
+   ```bash
+   bash <playbook>/scripts/sync-playbook.sh --target ~/proyecto --stack angular --lang es --init
+   ```
+
+3. Completar los `{{placeholders}}` de `AGENTS.md`.
+4. Crear el primer módulo con `frontend/templates/module-AGENTS.md`.
+
+### Monorepo
+
+Cada app vendoriza su propio lado. No se mezclan convenciones en un solo `docs/`.
+
+```text
+repo/
+├── AGENTS.md                  # manual: describe el repo y apunta a cada app
+├── backend/
+│   ├── AGENTS.md              # generado
+│   └── docs/playbook/         # base + backend
+└── frontend/
+    ├── AGENTS.md              # generado
+    └── docs/playbook/         # base + frontend
+```
+
+Se corre el script una vez por app, desde la raíz de cada una.
+
+## Cómo lo consumen los agentes
+
+`README.md` es para personas. El archivo que un agente carga siempre es `AGENTS.md`; por eso el mapa
+de contexto y las reglas duras viven ahí, y el detalle queda en archivos que se leen solo cuando la
+tarea lo pide.
+
+| Capa | Qué se carga | Cuándo | Costo aproximado |
+| --- | --- | --- | --- |
+| L0 | `AGENTS.md` raíz | Siempre | ~1.5k tokens |
+| L1 | `modules/<m>/AGENTS.md` | Al trabajar en ese módulo | ~800 tokens |
+| L2 | Una convención | Solo la que indica el mapa | 1–4k tokens |
+| L3 | Un ejemplo o port | Para copiar una forma concreta | 2–6k tokens |
+| L4 | Código y tests | Al implementar | variable |
+
+- El agente lee **como máximo tres archivos** antes de escribir código. Si no alcanza, pregunta.
+- No se lee el playbook completo ni los ports de stacks que el proyecto no usa.
+- No hace falta RAG: la base por lado es chica, está indexada por sufijos y se navega con `grep` y
+  links con anchor. RAG solo se justificaría con cientos de documentos o varios equipos.
+
+### Vendorizar en cada proyecto
+
+```text
+docs/playbook/
+├── VERSION.md              # lado, stack, idioma, origen, commit y fecha
+├── conventions/            # base común + convenciones del lado
+├── ports/<stack>.md        # solo el stack del proyecto
+└── examples/<ejemplo>.md   # el ejemplo del lado
+```
+
+Desde el repositorio del playbook:
+
+```powershell
+powershell -File scripts\sync-playbook.ps1 -Target C:\ruta\proyecto -Stack angular -Lang en -Init
+```
+
+```bash
+bash scripts/sync-playbook.sh --target ~/proyecto --stack angular --lang en --init
+```
+
+El script elige el lado según el stack (`nestjs` → backend; `angular`, `react`, `react-native` →
+frontend) y el idioma según `-Lang`/`--lang` (`es` por defecto). Copia solo los `*.es.md` o `*.en.md`
+del lado, y en el destino **quita el sufijo de idioma**: `architecture.es.md` → `architecture.md`.
+También reescribe los links internos para que apunten a los archivos sin sufijo. Escribe `VERSION.md`
+con el idioma y avisa si `AGENTS.md` conserva `{{placeholders}}`.
+
+No copies el `AGENTS.md` de este repositorio (son reglas para editar el playbook), ni los ports de
+otros stacks, ni ejemplos de otro lado. El playbook vendorizado no se edita a mano: se resincroniza.
+
+Si un `AGENTS.md` quedó con acentos rotos o querés regenerar la plantilla, usá `-Init -Force` en
+PowerShell o `--init --force` en bash. Reemplaza el archivo completo: perdés los placeholders ya
+completados. El script escribe UTF-8 sin BOM; el `.ps1` va con BOM para que Windows PowerShell 5.1
+interprete bien los acentos.
+
+## Reglas del playbook
+
+- Todo en español neutro, salvo nombres de código.
+- Un archivo = un tema. No duplicar reglas entre documentos: se referencian.
+- Toda regla nueva debe ser verificable (se puede revisar en un PR) o se elimina.
+- Preferir tablas y ejemplos cortos sobre prosa.
+- Un documento de un lado no referencia archivos del otro: cada `docs/playbook` es autocontenido.
+- El español es la fuente: todo cambio se hace en el `.es.md` y se replica en el `.en.md` en el mismo commit.
+- Ambas versiones mantienen la misma composición: headings, orden, tablas y bloques de código.
+- `README.md` y `AGENTS.md` raíz son meta y se mantienen en español.
+- Si una convención deja de pagar su costo, se borra. Las convenciones no son un fin.

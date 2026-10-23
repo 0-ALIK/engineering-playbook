@@ -1,0 +1,104 @@
+# AGENTS.md — Módulo {{modulo}}
+
+{{Una frase: qué problema del negocio resuelve este módulo y qué NO resuelve.}}
+
+## Antes de tocar
+
+1. Leer el `AGENTS.md` raíz (mapa de contexto).
+2. Leer este archivo.
+3. Abrir solo el archivo más cercano al cambio y su test.
+
+No hace falta leer el playbook completo ni el resto del módulo.
+
+## Agregado principal
+
+- Entidad: `{{Post}}` (`{{post.models.ts}}`)
+- Identidad: `{{id: string (UUID)}}`
+- Estados válidos: {{`draft` → `published`; desde `published` no se vuelve}}
+
+## Estructura
+
+```text
+{{modulo}}/
+├── commands/     # casos de uso de escritura
+├── queries/      # casos de uso de lectura
+├── dtos/         # contratos del borde
+├── services/     # reglas reutilizables
+├── adapters/     # integraciones externas
+├── listeners/    # a lo que reacciona
+├── {{agregado}}.models.ts
+├── {{agregado}}.table.ts     # si hay ORM
+├── {{agregado}}.events.ts
+├── {{agregado}}.repo.ts
+├── {{agregado}}.read-repo.ts
+├── {{agregado}}.errors.ts
+├── {{agregado}}.controller.ts
+└── index.ts      # contrato público
+```
+
+Solo existen las carpetas que tienen archivos.
+
+## Contrato público (`index.ts`)
+
+Exporta únicamente:
+
+- Comandos/queries que otros módulos invocan: {{...}}
+- DTOs de esos casos de uso: {{...}}
+- Eventos publicados: {{...}}
+- Registro de listeners (`registerListeners(bus)`), solo si el módulo reacciona a eventos.
+
+No exporta modelos internos, repos, servicios ni adaptadores.
+
+## Depende de
+
+| Módulo / sistema | Para qué | Vía (contrato de módulo o `platform/`) |
+| --- | --- | --- |
+| {{billing}} | {{...}} | {{evento `InvoicePaidEvent`}} |
+| {{image-storage}} | {{subir fotos}} | `adapters/image-storage.adapter.ts` |
+| {{PostgreSQL}} | {{persistencia}} | `platform/database/` |
+
+## Tablas propias
+
+| Tabla | Descripción |
+| --- | --- |
+| `{{posts}}` | {{...}} |
+| `{{post_photos}}` | {{...}} |
+
+No se leen ni escriben tablas de otros módulos. Si hace falta un dato ajeno, se consume un evento
+o se usa una query pública del otro módulo.
+
+## Reglas de negocio
+
+- {{Un post no se publica sin al menos una foto.}}
+- {{Máximo 10 fotos por post.}}
+- {{...}}
+
+Cada regla tiene test en `services/*.service.test.ts` o en el comando correspondiente.
+
+## Eventos
+
+| Evento | Cuándo | Consumidores |
+| --- | --- | --- |
+| {{`PostCreatedEvent`}} | {{al crear un post en borrador}} | {{notifications, search}} |
+
+## Errores públicos
+
+| Código | Cuándo | HTTP |
+| --- | --- | --- |
+| `{{POST_NOT_FOUND}}` | {{el id no existe}} | 404 |
+| `{{POST_ALREADY_PUBLISHED}}` | {{se intenta publicar dos veces}} | 409 |
+
+## Tests
+
+- Unitarios: {{`npm test src/modules/<modulo>`}}
+- Integración: {{`npm run test:integration -- <modulo>`}}
+
+## Particularidades
+
+{{Decisiones locales: por qué existe un adaptador, qué se dejó afuera, deuda conocida con dueño.}}
+
+## No hacer en este módulo
+
+- {{Consultar tablas de `billing` directamente.}}
+- {{Agregar lógica de notificación: eso vive en `notifications`.}}
+- {{...}}
