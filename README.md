@@ -33,7 +33,7 @@ La métrica principal no es cuántas capas existen, sino **cuánto contexto nece
 | --- | --- | --- |
 | [frontend/conventions/architecture.md](frontend/conventions/architecture.es.md) | Módulos, páginas, widgets, componentes, services, API y límites | Se crea una pantalla o se decide dónde va una pieza |
 | [frontend/conventions/data.md](frontend/conventions/data.es.md) | Consumo de API, estado local, mutaciones, paginación y refetch | Se leen o modifican datos |
-| [frontend/conventions/routing.md](frontend/conventions/routing.es.md) | Tabs como subrutas, modales por query param, carga por ruta | Se agrega una ruta o un modal |
+| [frontend/conventions/routing.md](frontend/conventions/routing.es.md) | Tabs como subrutas, variaciones de vista y modales por query param, carga por ruta | Se agrega una ruta, una variación de vista o un modal |
 | [frontend/conventions/testing.md](frontend/conventions/testing.es.md) | Niveles de test por pieza | Se agrega o cambia comportamiento |
 | [frontend/templates/AGENTS.md](frontend/templates/AGENTS.es.md) | Plantilla de `AGENTS.md` raíz | Se inicia una app web o mobile |
 | [frontend/templates/module-AGENTS.md](frontend/templates/module-AGENTS.es.md) | Plantilla por módulo | Se crea un módulo frontend |
