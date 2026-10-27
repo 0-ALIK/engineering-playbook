@@ -5,7 +5,8 @@ usage() {
   cat <<'EOF'
 Uso: sync-playbook.sh --target <ruta> --stack <nestjs|angular|react|react-native> [--lang es|en] [--init] [--force] [--playbook <ruta>]
 
-Copia base común + convenciones del lado, el port del stack y un ejemplo a <ruta>/docs/playbook.
+Copia base común + convenciones del lado, el port del stack, un ejemplo y la plantilla de módulo
+a <ruta>/docs/playbook.
 El idioma por defecto es es. Con --init crea AGENTS.md desde la plantilla del lado si no existe.
 Con --init --force la reemplaza.
 
@@ -78,8 +79,8 @@ mkdir -p "$TARGET"
 TARGET="$(cd "$TARGET" && pwd)"
 DOCS="$TARGET/docs/playbook"
 
-rm -rf "$DOCS/conventions" "$DOCS/ports" "$DOCS/examples"
-mkdir -p "$DOCS/conventions" "$DOCS/ports" "$DOCS/examples"
+rm -rf "$DOCS/conventions" "$DOCS/ports" "$DOCS/examples" "$DOCS/templates"
+mkdir -p "$DOCS/conventions" "$DOCS/ports" "$DOCS/examples" "$DOCS/templates"
 
 copy_lang_docs() {
   local source_dir="$1"
@@ -95,6 +96,7 @@ copy_lang_docs "$PLAYBOOK_ROOT/base" "$DOCS/conventions"
 copy_lang_docs "$PLAYBOOK_ROOT/$SIDE/conventions" "$DOCS/conventions"
 cp "$PLAYBOOK_ROOT/$SIDE/ports/$STACK.$PLAYBOOK_LANG.md" "$DOCS/ports/$STACK.md"
 cp "$PLAYBOOK_ROOT/$SIDE/examples/$EXAMPLE.$PLAYBOOK_LANG.md" "$DOCS/examples/$EXAMPLE.md"
+cp "$PLAYBOOK_ROOT/$SIDE/templates/module-AGENTS.$PLAYBOOK_LANG.md" "$DOCS/templates/module-AGENTS.md"
 
 # Los documentos se copian sin el sufijo de idioma; los links internos también.
 while IFS= read -r -d '' file; do

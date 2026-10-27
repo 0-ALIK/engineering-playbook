@@ -66,7 +66,7 @@ y la composición de ambas versiones son equivalentes.
    ```
 
 3. Completar los `{{placeholders}}` de `AGENTS.md`.
-4. Crear el primer módulo con `backend/templates/module-AGENTS.md` como `src/modules/<modulo>/AGENTS.md`.
+4. Crear el primer módulo copiando `docs/playbook/templates/module-AGENTS.md` como `src/modules/<modulo>/AGENTS.md`.
 
 ### Frontend
 
@@ -88,7 +88,7 @@ y la composición de ambas versiones son equivalentes.
    ```
 
 3. Completar los `{{placeholders}}` de `AGENTS.md`.
-4. Crear el primer módulo con `frontend/templates/module-AGENTS.md`.
+4. Crear el primer módulo copiando `docs/playbook/templates/module-AGENTS.md` como `src/modules/<modulo>/AGENTS.md`.
 
 ### Monorepo
 
@@ -133,7 +133,9 @@ docs/playbook/
 ├── VERSION.md              # lado, stack, idioma, origen, commit y fecha
 ├── conventions/            # base común + convenciones del lado
 ├── ports/<stack>.md        # solo el stack del proyecto
-└── examples/<ejemplo>.md   # el ejemplo del lado
+├── examples/<ejemplo>.md   # el ejemplo del lado
+└── templates/
+    └── module-AGENTS.md    # plantilla para el AGENTS.md de cada módulo
 ```
 
 Desde el repositorio del playbook:
@@ -149,7 +151,8 @@ bash scripts/sync-playbook.sh --target ~/proyecto --stack angular --lang en --in
 El script elige el lado según el stack (`nestjs` → backend; `angular`, `react`, `react-native` →
 frontend) y el idioma según `-Lang`/`--lang` (`es` por defecto). Copia solo los `*.es.md` o `*.en.md`
 del lado, y en el destino **quita el sufijo de idioma**: `architecture.es.md` → `architecture.md`.
-También reescribe los links internos para que apunten a los archivos sin sufijo. Escribe `VERSION.md`
+También reescribe los links internos para que apunten a los archivos sin sufijo. Copia
+`templates/module-AGENTS.<idioma>.md` como `templates/module-AGENTS.md` y escribe `VERSION.md`
 con el idioma y avisa si `AGENTS.md` conserva `{{placeholders}}`.
 
 No copies el `AGENTS.md` de este repositorio (son reglas para editar el playbook), ni los ports de

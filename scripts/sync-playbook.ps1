@@ -76,8 +76,9 @@ $DocsRoot = Join-Path $Target 'docs/playbook'
 $ConventionsDest = Join-Path $DocsRoot 'conventions'
 $PortsDest = Join-Path $DocsRoot 'ports'
 $ExamplesDest = Join-Path $DocsRoot 'examples'
+$TemplatesDest = Join-Path $DocsRoot 'templates'
 
-foreach ($dir in @($ConventionsDest, $PortsDest, $ExamplesDest)) {
+foreach ($dir in @($ConventionsDest, $PortsDest, $ExamplesDest, $TemplatesDest)) {
   if (Test-Path -LiteralPath $dir) {
     Remove-Item -LiteralPath $dir -Recurse -Force
   }
@@ -99,6 +100,7 @@ Copy-LangDocs -SourceDir $BaseDir -DestinationDir $ConventionsDest
 Copy-LangDocs -SourceDir (Join-Path $SideDir 'conventions') -DestinationDir $ConventionsDest
 Copy-Item -LiteralPath (Join-Path $SideDir "ports/$Stack.$Lang.md") -Destination (Join-Path $PortsDest "$Stack.md") -Force
 Copy-Item -LiteralPath (Join-Path $SideDir "examples/$Example.$Lang.md") -Destination (Join-Path $ExamplesDest "$Example.md") -Force
+Copy-Item -LiteralPath (Join-Path $SideDir "templates/module-AGENTS.$Lang.md") -Destination (Join-Path $TemplatesDest 'module-AGENTS.md') -Force
 
 # Los documentos se copian sin el sufijo de idioma; los links internos también.
 Get-ChildItem -LiteralPath $DocsRoot -Recurse -File -Filter '*.md' | ForEach-Object {

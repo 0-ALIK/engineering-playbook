@@ -46,6 +46,9 @@ Current modules:
 | --- | --- | --- |
 | `{{projects}}` | `{{/projects, /projects/:id/*}}` | {{...}} |
 
+When creating a module, copy `docs/playbook/templates/module-AGENTS.md` to
+`src/modules/<module>/AGENTS.md` and fill in its placeholders.
+
 ## Hard rules
 
 1. A change touches **one module**. If it needs two, it is split.
