@@ -145,6 +145,7 @@ export class PostNotFoundError extends AppError {
 | Allowed to use directly in… | Library |
 | --- | --- |
 | `platform/*` | DB driver, logger, config, base validator, HTTP server |
+| `platform/mcp/*` | MCP SDK and transports |
 | `adapters/*` | External SDKs, APIs, storage, mail, payments, queues |
 | `dtos/*` | schema validator |
 | Controller | HTTP framework and middleware |

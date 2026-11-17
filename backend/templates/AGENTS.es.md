@@ -13,6 +13,7 @@ Este archivo es la fuente de verdad para agentes. Si algo no está acá, se dedu
 - Base de datos: {{PostgreSQL 16}} + {{ORM/driver}}
 - Validación: {{zod | class-validator + joi}}
 - Tests: {{vitest | jest}}
+- MCP: {{SDK oficial + stdio/HTTP}}
 - Port del playbook: `docs/playbook/ports/{{port}}.md`
 - Otros: {{...}}
 
@@ -27,6 +28,8 @@ Este archivo es la fuente de verdad para agentes. Si algo no está acá, se dedu
 {{npm run lint}}             # lint + tipos
 {{npm run build}}
 {{npm run db:migrate}}       # migraciones
+{{npm run mcp}}              # servidor MCP (stdio)
+{{npm run dev:mcp}}          # MCP en desarrollo
 ```
 
 No inventar comandos nuevos sin agregarlos acá.
@@ -36,8 +39,9 @@ No inventar comandos nuevos sin agregarlos acá.
 ```text
 src/
 ├── modules/<modulo>/   # un dominio por carpeta; ver AGENTS.md dentro de cada uno
-├── platform/           # infraestructura compartida (DB, eventos, config, HTTP)
-└── main.ts             # arranque y composición
+├── platform/           # infraestructura compartida (DB, eventos, config, HTTP, MCP)
+├── main.ts             # arranque HTTP y composición
+└── mcp.ts              # entry point MCP (proxy)
 ```
 
 Módulos actuales:
@@ -60,8 +64,10 @@ Para crear un módulo, copiar `docs/playbook/templates/module-AGENTS.md` a
 7. Las librerías de terceros se usan solo en `platform/` o `adapters/`.
 8. Sin contenedores de DI propios, clases base, buses de comandos ni event sourcing.
    Si el framework impone DI (NestJS), se sigue su port y se documenta acá.
-9. Un archivo nuevo lleva sufijo de rol (`*.command.ts`, `*.query.ts`, `*.repo.ts`, …).
+9. Un archivo nuevo lleva sufijo de rol (`*.command.ts`, `*.query.ts`, `*.repo.ts`, `*.tool.ts`, …).
 10. No se renombran archivos existentes para "ordenar".
+11. El MCP es un **proxy**: reenvía el bearer al API y no importa repos ni decide permisos.
+12. En stdio, stdout es el protocolo: los logs van a stderr.
 
 Detalle y fundamentos: `docs/playbook/conventions/architecture.md`.
 Si el proyecto no vendoriza el playbook, quitar esta línea y el mapa de contexto.
@@ -83,6 +89,10 @@ Si el proyecto no vendoriza el playbook, quitar esta línea y el mapa de context
 | Tablas del agregado (ORM) | `modules/<m>/<agregado>.table.ts` |
 | Tipos del dominio | `modules/<m>/<agregado>.models.ts` |
 | Error propio del módulo | `modules/<m>/<agregado>.errors.ts` |
+| Exponer un caso de uso por MCP | `modules/<m>/mcp/<accion>-<agregado>.tool.ts` |
+| Exponer una entidad de solo lectura por MCP | `modules/<m>/mcp/<agregado>.resource.ts` |
+| Instrucción reutilizable MCP | `modules/<m>/mcp/<accion>-<agregado>.prompt.ts` |
+| Servidor MCP, registry y transportes | `platform/mcp/` |
 | Config, DB, log, HTTP base | `platform/<area>/` |
 | Algo que usan varios módulos y no decide nada | `platform/<area>/` |
 | Transporte de email/SMS/push | `platform/messaging/<canal>.adapter.ts` |
@@ -101,6 +111,7 @@ No leer el playbook completo. Para cada tarea, abrir solo lo indicado:
 | Persistencia, transacciones o migración | `docs/playbook/conventions/architecture.md` §10, §13 |
 | Eventos o listeners | `docs/playbook/conventions/architecture.md` §12 |
 | DTOs, validación o errores | `docs/playbook/conventions/code-conventions.md` §4–6 |
+| Tool, resource o prompt MCP | `docs/playbook/conventions/mcp.md` |
 | Tests | `docs/playbook/conventions/testing.md` |
 | Antes de un PR | `docs/playbook/conventions/delivery.md` §3 |
 | Dudas de forma | `docs/playbook/examples/module-posts.md` |
@@ -139,12 +150,14 @@ Si el cambio requiere tocar más de un módulo, `platform/` o el esquema de base
 - Unitarios junto al archivo: `<nombre>.test.ts`.
 - Integración en `tests/integration/<modulo>/`; e2e en `tests/e2e/`.
 - Cada regla de negocio tiene un test. No se persigue cobertura numérica.
+- MCP: contrato de tools/resources/prompts y matriz de auth.
 - Sin red, sin `sleep`, sin DB de desarrollo en tests.
 
 ## Prohibido
 
 - Importar internals de otro módulo.
 - Poner reglas de negocio en controllers o repos.
+- Usar una service account en el MCP o exponer CRUD genérico.
 - Agregar dependencias sin justificar en el PR.
 - Editar migraciones ya aplicadas o código generado.
 - Dejar `TODO` sin dueño, código comentado o `console.log`.

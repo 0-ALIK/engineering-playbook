@@ -46,6 +46,7 @@ Checklist before requesting review:
 - Breaking: rename/remove/change type. Requires a version (`v2`, `fieldV2`), a coexistence period, and notice.
 - A consumer must tolerate unknown new fields (do not break because of an extra field).
 - Versioned contracts state the version and the retirement date of the previous one.
+- MCP tool, resource and prompt names and schemas are contracts: additive change or new version + snapshot.
 
 ## 5. Dependencies
 

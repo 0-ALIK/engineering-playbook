@@ -25,6 +25,7 @@ There is no need to read the whole playbook or the rest of the module.
 ├── dtos/         # edge contracts
 ├── services/     # reusable rules
 ├── adapters/     # external integrations
+├── mcp/          # MCP tools, resources and prompts (optional)
 ├── listeners/    # what it reacts to
 ├── {{aggregate}}.models.ts
 ├── {{aggregate}}.table.ts     # if there is an ORM
@@ -46,6 +47,7 @@ Exports only:
 - DTOs of those use cases: {{...}}
 - Published events: {{...}}
 - Listener registration (`registerListeners(bus)`), only if the module reacts to events.
+- `mcp` with tools, resources and prompts, only if the module exposes them.
 
 It does not export internal models, repos, services or adapters.
 
@@ -56,6 +58,17 @@ It does not export internal models, repos, services or adapters.
 | {{billing}} | {{...}} | {{event `InvoicePaidEvent`}} |
 | {{image-storage}} | {{upload photos}} | `adapters/image-storage.adapter.ts` |
 | {{PostgreSQL}} | {{persistence}} | `platform/database/` |
+
+## MCP
+
+| Primitive | File | Name | Scopes |
+| --- | --- | --- | --- |
+| Tool | `mcp/{{action}}-{{aggregate}}.tool.ts` | `{{module}}_{{action}}` | `{{module}}:read` |
+| Resource | `mcp/{{aggregate}}.resource.ts` | `app://{{module}}/{{aggregate}}/{id}` | `{{module}}:read` |
+| Prompt | `mcp/{{action}}-{{aggregate}}.prompt.ts` | `{{module}}_{{action}}` | `{{module}}:read` |
+
+- Primitives call the API client with the token; they import no repos or DB.
+- They are exported in `mcp/index.ts` as `{{module}}Mcp` and re-exported in the module's `index.ts`.
 
 ## Own tables
 
@@ -101,4 +114,5 @@ Every rule has a test in `services/*.service.test.ts` or in the corresponding co
 
 - {{Query `billing` tables directly.}}
 - {{Add notification logic: that lives in `notifications`.}}
+- {{Import repos or DB from an MCP tool.}}
 - {{...}}

@@ -22,8 +22,12 @@ La métrica principal no es cuántas capas existen, sino **cuánto contexto nece
 | [backend/conventions/architecture.md](backend/conventions/architecture.es.md) | Principios, organización, estructura de módulo, responsabilidades, eventos, migraciones | Se crea un módulo o se decide dónde va algo |
 | [backend/conventions/code-conventions.md](backend/conventions/code-conventions.es.md) | Sufijos, tipos, DTOs, errores, configuración, terceros | Se escribe código nuevo |
 | [backend/conventions/testing.md](backend/conventions/testing.es.md) | Niveles, dobles, integración y cobertura | Se agrega o cambia comportamiento |
+| [backend/conventions/mcp.md](backend/conventions/mcp.es.md) | MCP proxy, auth, tools, resources, prompts, transporte y testing | Se expone el backend por MCP |
 | [backend/templates/AGENTS.md](backend/templates/AGENTS.es.md) | Plantilla de `AGENTS.md` raíz | Se inicia un proyecto backend |
 | [backend/templates/module-AGENTS.md](backend/templates/module-AGENTS.es.md) | Plantilla por módulo | Se crea un módulo backend |
+| [backend/templates/mcp-tool.md](backend/templates/mcp-tool.es.md) | Plantilla de tool MCP | Se expone un caso de uso por MCP |
+| [backend/templates/mcp-resource.md](backend/templates/mcp-resource.es.md) | Plantilla de resource MCP | Se expone una entidad de solo lectura |
+| [backend/templates/mcp-prompt.md](backend/templates/mcp-prompt.es.md) | Plantilla de prompt MCP | Se agrega una instrucción reutilizable |
 | [backend/examples/module-posts.md](backend/examples/module-posts.es.md) | Implementación de referencia | Hay dudas sobre la forma concreta |
 | [backend/ports/nestjs.md](backend/ports/nestjs.es.md) | Traducción a NestJS | El proyecto usa NestJS |
 
@@ -56,7 +60,8 @@ y la composición de ambas versiones son equivalentes.
    src/
    ├── modules/
    ├── platform/
-   └── main.ts
+   ├── main.ts
+   └── mcp.ts
    ```
 
 2. Vendorizar. El script crea `AGENTS.md` si no existe, copia base + backend y sella la versión:

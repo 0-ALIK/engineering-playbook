@@ -15,6 +15,7 @@ Goal: multiple agents (and people) work in parallel with reduced context, withou
 9. **Generated code is not edited** (clients, `dist/`, build artifacts). It is regenerated.
 10. **What is not understood is not deleted.** It is investigated and reported.
 11. **There is no `shared/` or `common/`.** Cross-cutting code is `platform/`; anything with business rules is a module with an owner.
+12. **MCP does not decide permissions.** It forwards the client's credential to the API; the API validates identity, scopes, organization and ownership.
 
 ## 2. Names as a search index
 
@@ -100,6 +101,7 @@ If any appears, stop and report before continuing:
 - A `utils/`, `helpers/`, `shared/`, or `common/` folder appears inside a module or at the root of `src/`.
   Shared code goes to `platform/`; if it has business rules, it goes to a module.
 - An edge layer (controller, page) imports persistence, SDK, or HTTP directly.
+- An MCP tool, resource or prompt imports repos, DB or decides permissions.
 - A persistence or transport layer has business rules.
 - A use case imports another use case.
 - A module imports a deep path from another module.

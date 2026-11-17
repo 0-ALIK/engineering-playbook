@@ -25,6 +25,7 @@ No hace falta leer el playbook completo ni el resto del módulo.
 ├── dtos/         # contratos del borde
 ├── services/     # reglas reutilizables
 ├── adapters/     # integraciones externas
+├── mcp/          # tools, resources y prompts MCP (opcional)
 ├── listeners/    # a lo que reacciona
 ├── {{agregado}}.models.ts
 ├── {{agregado}}.table.ts     # si hay ORM
@@ -46,6 +47,7 @@ Exporta únicamente:
 - DTOs de esos casos de uso: {{...}}
 - Eventos publicados: {{...}}
 - Registro de listeners (`registerListeners(bus)`), solo si el módulo reacciona a eventos.
+- `mcp` con tools, resources y prompts, solo si el módulo los expone.
 
 No exporta modelos internos, repos, servicios ni adaptadores.
 
@@ -56,6 +58,17 @@ No exporta modelos internos, repos, servicios ni adaptadores.
 | {{billing}} | {{...}} | {{evento `InvoicePaidEvent`}} |
 | {{image-storage}} | {{subir fotos}} | `adapters/image-storage.adapter.ts` |
 | {{PostgreSQL}} | {{persistencia}} | `platform/database/` |
+
+## MCP
+
+| Primitiva | Archivo | Nombre | Scopes |
+| --- | --- | --- | --- |
+| Tool | `mcp/{{accion}}-{{agregado}}.tool.ts` | `{{modulo}}_{{accion}}` | `{{modulo}}:read` |
+| Resource | `mcp/{{agregado}}.resource.ts` | `app://{{modulo}}/{{agregado}}/{id}` | `{{modulo}}:read` |
+| Prompt | `mcp/{{accion}}-{{agregado}}.prompt.ts` | `{{modulo}}_{{accion}}` | `{{modulo}}:read` |
+
+- Las primitives llaman al API client con el token; no importan repos ni DB.
+- Se exportan en `mcp/index.ts` como `{{modulo}}Mcp` y se re-exportan en el `index.ts` del módulo.
 
 ## Tablas propias
 
@@ -101,4 +114,5 @@ Cada regla tiene test en `services/*.service.test.ts` o en el comando correspond
 
 - {{Consultar tablas de `billing` directamente.}}
 - {{Agregar lógica de notificación: eso vive en `notifications`.}}
+- {{Importar repos o DB desde una tool MCP.}}
 - {{...}}

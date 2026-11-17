@@ -13,6 +13,7 @@ structure (`modules/<module>/AGENTS.md`) and not invented.
 - Database: {{PostgreSQL 16}} + {{ORM/driver}}
 - Validation: {{zod | class-validator + joi}}
 - Tests: {{vitest | jest}}
+- MCP: {{official SDK + stdio/HTTP}}
 - Playbook port: `docs/playbook/ports/{{port}}.md`
 - Others: {{...}}
 
@@ -27,6 +28,8 @@ structure (`modules/<module>/AGENTS.md`) and not invented.
 {{npm run lint}}             # lint + types
 {{npm run build}}
 {{npm run db:migrate}}       # migrations
+{{npm run mcp}}              # MCP server (stdio)
+{{npm run dev:mcp}}          # MCP in development
 ```
 
 Do not invent new commands without adding them here.
@@ -36,8 +39,9 @@ Do not invent new commands without adding them here.
 ```text
 src/
 ├── modules/<module>/   # one domain per folder; see AGENTS.md inside each one
-├── platform/           # shared infrastructure (DB, events, config, HTTP)
-└── main.ts             # startup and composition
+├── platform/           # shared infrastructure (DB, events, config, HTTP, MCP)
+├── main.ts             # HTTP startup and composition
+└── mcp.ts              # MCP entry point (proxy)
 ```
 
 Current modules:
@@ -60,8 +64,10 @@ When creating a module, copy `docs/playbook/templates/module-AGENTS.md` to
 7. Third-party libraries are used only in `platform/` or `adapters/`.
 8. No custom DI containers, base classes, command buses or event sourcing.
    If the framework imposes DI (NestJS), its port is followed and documented here.
-9. A new file carries a role suffix (`*.command.ts`, `*.query.ts`, `*.repo.ts`, …).
+9. A new file carries a role suffix (`*.command.ts`, `*.query.ts`, `*.repo.ts`, `*.tool.ts`, …).
 10. Existing files are not renamed to "tidy up".
+11. MCP is a **proxy**: it forwards the bearer to the API, imports no repos and decides no permissions.
+12. In stdio, stdout is the protocol: logs go to stderr.
 
 Details and rationale: `docs/playbook/conventions/architecture.md`.
 If the project does not vendor the playbook, remove this line and the context map.
@@ -83,6 +89,10 @@ If the project does not vendor the playbook, remove this line and the context ma
 | The aggregate's tables (ORM) | `modules/<m>/<aggregate>.table.ts` |
 | Domain types | `modules/<m>/<aggregate>.models.ts` |
 | The module's own error | `modules/<m>/<aggregate>.errors.ts` |
+| Expose a use case over MCP | `modules/<m>/mcp/<action>-<aggregate>.tool.ts` |
+| Expose a read-only entity over MCP | `modules/<m>/mcp/<aggregate>.resource.ts` |
+| Reusable MCP instruction | `modules/<m>/mcp/<action>-<aggregate>.prompt.ts` |
+| MCP server, registry and transports | `platform/mcp/` |
 | Config, DB, log, base HTTP | `platform/<area>/` |
 | Something several modules use and that decides nothing | `platform/<area>/` |
 | Email/SMS/push transport | `platform/messaging/<channel>.adapter.ts` |
@@ -101,6 +111,7 @@ Do not read the whole playbook. For each task, open only what is indicated:
 | Persistence, transactions or migration | `docs/playbook/conventions/architecture.md` §10, §13 |
 | Events or listeners | `docs/playbook/conventions/architecture.md` §12 |
 | DTOs, validation or errors | `docs/playbook/conventions/code-conventions.md` §4–6 |
+| MCP tool, resource or prompt | `docs/playbook/conventions/mcp.md` |
 | Tests | `docs/playbook/conventions/testing.md` |
 | Before a PR | `docs/playbook/conventions/delivery.md` §3 |
 | Doubts about shape | `docs/playbook/examples/module-posts.md` |
@@ -139,12 +150,14 @@ If the change requires touching more than one module, `platform/` or the databas
 - Unit tests next to the file: `<name>.test.ts`.
 - Integration in `tests/integration/<module>/`; e2e in `tests/e2e/`.
 - Every business rule has a test. Numeric coverage is not pursued.
+- MCP: tools/resources/prompts contract and auth matrix.
 - No network, no `sleep`, no development DB in tests.
 
 ## Forbidden
 
 - Importing another module's internals.
 - Putting business rules in controllers or repos.
+- Using a service account in MCP or exposing generic CRUD.
 - Adding dependencies without justification in the PR.
 - Editing migrations already applied or generated code.
 - Leaving `TODO` without an owner, commented-out code or `console.log`.

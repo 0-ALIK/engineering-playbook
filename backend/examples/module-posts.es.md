@@ -23,6 +23,10 @@ modules/posts/
 │   └── post-publication.service.ts
 ├── adapters/
 │   └── image-storage.adapter.ts
+├── mcp/
+│   ├── list-posts.tool.ts
+│   ├── post.resource.ts
+│   └── summarize-post.prompt.ts
 ├── post.models.ts
 ├── post.events.ts
 ├── post.repo.ts
@@ -317,6 +321,85 @@ export const PostCreatedEvent = defineEvent<PostCreatedPayload>('post.created');
 export const PostPublishedEvent = defineEvent<PostPublishedPayload>('post.published');
 ```
 
+## MCP
+
+El MCP es un proxy: reenvía el bearer al API y no accede a la DB. Las primitivas se exportan en
+`mcp/index.ts` y se registran en `src/mcp.ts`.
+
+```ts
+// mcp/list-posts.tool.ts
+import { defineTool } from '../../../platform/mcp/define-tool';
+import { ok } from '../../../platform/mcp/result';
+import { searchPostsSchema } from '../dtos/search-posts.dto';
+
+export const listPostsTool = defineTool({
+  name: 'posts_list',
+  title: 'List posts',
+  description: 'Lists posts with cursor pagination. Use it to find a post id. Read-only.',
+  input: searchPostsSchema,
+  requiredScopes: ['posts:read'],
+  annotations: { readOnlyHint: true },
+  handler: async (input, ctx) => ok(await ctx.api.posts.list(input, ctx.token), { summary: true }),
+});
+```
+
+```ts
+// mcp/post.resource.ts
+import { defineResource } from '../../../platform/mcp/define-resource';
+import { resourceJson } from '../../../platform/mcp/result';
+
+export const postResource = defineResource({
+  uri: 'app://posts/post/{id}',
+  name: 'Post',
+  description: 'Read-only representation of a post.',
+  mimeType: 'application/json',
+  requiredScopes: ['posts:read'],
+  handler: async (params, ctx) => {
+    const post = await ctx.api.posts.get(params.id, ctx.token);
+    return resourceJson(`app://posts/post/${params.id}`, post);
+  },
+});
+```
+
+```ts
+// mcp/summarize-post.prompt.ts
+import { z } from 'zod';
+import { definePrompt } from '../../../platform/mcp/define-prompt';
+
+export const summarizePostPrompt = definePrompt({
+  name: 'posts_summarize',
+  title: 'Summarize post',
+  description: 'Provides a reusable instruction to summarize a post for a reviewer.',
+  args: { id: z.string() },
+  requiredScopes: ['posts:read'],
+  handler: async (args) => ({
+    messages: [{ role: 'user', content: { type: 'text', text: `Summarize post ${args.id}` } }],
+  }),
+});
+```
+
+```ts
+// mcp/index.ts
+export const postsMcp = {
+  tools: [listPostsTool],
+  resources: [postResource],
+  prompts: [summarizePostPrompt],
+};
+```
+
+```ts
+// src/mcp.ts
+import { createMcpServer, registerMcp, startStdio } from './platform/mcp/server';
+
+const server = createMcpServer();
+registerMcp(server, postsMcp);
+await startStdio(server);
+```
+
+- `posts_list` requiere `posts:read`; el API valida identidad, organización y ownership.
+- El handler no importa `post.repo.ts` ni `post.read-repo.ts`.
+- En stdio, los logs van a stderr.
+
 ## Controller
 
 ```ts
@@ -366,6 +449,7 @@ export {
   type PostCreatedPayload,
   type PostPublishedPayload,
 } from './post.events';
+export { postsMcp } from './mcp';
 ```
 
 Otro módulo puede hacer `import { createPost } from '../posts'`. Nada más.
@@ -418,3 +502,4 @@ startServer(config.port);
 - Controller sin lógica: valida, delega, mapea errores.
 - Contrato público chico y explícito.
 - El evento se publica en `posts` y se consume en `notifications`, sin importar internals.
+- El MCP es un proxy: reenvía el bearer al API y no toca la DB.

@@ -529,6 +529,7 @@ export {
 | `platform/database` | Pool, drizzle client, `Database`, migrations |
 | `platform/events` | `EventEmitterModule` + `EventBus` |
 | `platform/http` | `ValidationPipe`, global filter, health checks |
+| `platform/mcp` | Official SDK, `McpService`, registry and transports |
 | `platform/observability` | Wrapped Nest `Logger`; no module imports `Logger` directly |
 | `platform/security` | Global guards; business authorization in commands/services |
 | `platform/validation` | Reusable `class-validator` decorators |
@@ -613,7 +614,51 @@ await command.execute(input);
 - `overrideProvider` only for external adapters in integration.
 - A test should not need `AppModule` to test a rule.
 
-## 12. Checklist for a new feature
+## 12. MCP
+
+MCP is a separate entry point and a proxy: it imports no domain modules and does not touch the DB.
+The official SDK is encapsulated in `platform/mcp`; modules only export primitives.
+
+```ts
+// platform/mcp/mcp.service.ts
+@Injectable()
+export class McpService {
+  private readonly server = new McpServer({ name: 'app', version: '1.0.0' });
+
+  register(primitives: McpPrimitives): void {
+    for (const tool of primitives.tools) {
+      this.server.registerTool(tool.name, tool.definition, tool.handler);
+    }
+    for (const resource of primitives.resources) {
+      this.server.registerResource(resource.name, resource.uri, resource.definition, resource.handler);
+    }
+    for (const prompt of primitives.prompts) {
+      this.server.registerPrompt(prompt.name, prompt.definition, prompt.handler);
+    }
+  }
+
+  async startStdio(): Promise<void> {
+    await this.server.connect(new StdioServerTransport());
+  }
+}
+```
+
+```ts
+// src/mcp.ts
+const app = await NestFactory.createApplicationContext(AppModule);
+const mcp = app.get(McpService);
+mcp.register(postsMcp);
+await mcp.startStdio();
+```
+
+- `McpModule` provides `McpService` and the `ApiClient`; it imports no domain modules.
+- `src/mcp.ts` is the composition: it imports the `*Mcp` contracts and registers them.
+- For HTTP, `StreamableHTTPServerTransport` in an `/mcp` controller; the bearer is read from the header and passed to the tool context.
+- Do not use community Nest wrappers for MCP; the official SDK lives in `platform/mcp`.
+- Configure Nest's `Logger` to stderr: in stdio, stdout is the protocol.
+- Tools use `ctx.api` with `ctx.token`; they inject no repos or `@InjectRepository`.
+
+## 13. Checklist for a new feature
 
 - [ ] Module created with `nest g module` (not `resource`).
 - [ ] One file per command/query, with `@Injectable()` and `execute()`.
@@ -627,4 +672,5 @@ await command.execute(input);
 - [ ] `exports` and `index.ts` with the minimum.
 - [ ] No `@nestjs/cqrs`, `@Global()` or `forwardRef`.
 - [ ] Unit test of the use case without starting the container.
+- [ ] If exposed over MCP, the tool forwards the bearer and imports no repos.
 - [ ] The module's `AGENTS.md` updated.

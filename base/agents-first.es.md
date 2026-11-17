@@ -15,6 +15,7 @@ Objetivo: que varios agentes (y personas) trabajen en paralelo con contexto redu
 9. **No se edita código generado** (clientes, `dist/`, artefactos de build). Se regenera.
 10. **Lo que no se entiende, no se borra.** Se investiga y se reporta.
 11. **No existe `shared/` ni `common/`.** Lo transversal es `platform/`; lo que tiene reglas de negocio es un módulo con dueño.
+12. **El MCP no decide permisos.** Reenvía la credencial del cliente al API; el API valida identidad, scopes, organización y ownership.
 
 ## 2. Nombres como índice de búsqueda
 
@@ -100,6 +101,7 @@ Si aparece alguna, detenerse y reportar antes de seguir:
 - Aparece una carpeta `utils/`, `helpers/`, `shared/` o `common/` dentro de un módulo o en la raíz de `src/`.
   Lo compartido va a `platform/`; si tiene reglas de negocio, va a un módulo.
 - Una capa de borde (controller, página) importa persistencia, SDK o HTTP directamente.
+- Una tool, resource o prompt MCP importa repos, DB o decide permisos.
 - Una capa de persistencia o transporte tiene reglas de negocio.
 - Un caso de uso importa otro caso de uso.
 - Un módulo importa una ruta profunda de otro módulo.

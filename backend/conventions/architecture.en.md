@@ -46,13 +46,14 @@ src/
 ├── platform/           # shared infrastructure, no business rules
 │   ├── database/       # connection, transactions, migrations
 │   ├── events/         # local bus and event utilities
+│   ├── mcp/            # MCP server, registry and transports
 │   ├── messaging/      # queues and external messaging
 │   ├── configuration/  # environment variables, typed config, composition
 │   ├── security/       # authentication, authorization, hashing
 │   ├── observability/  # logger, metrics, traces
 │   ├── errors/         # AppError and mapping at the edge
 │   ├── validation/     # standard validator (if applicable)
-│   └── http/           # server, middlewares, health checks
+│   └── http/           # server, middlewares, health checks, API client
 └── main.ts             # startup: config + composition + server
 ```
 
@@ -77,6 +78,8 @@ Shared things have a single place, `platform/`, and a single admission question:
 | Connection, pool, transactions, shared technical tables | `platform/database/` |
 | Tables of one aggregate | `modules/<m>/<aggregate>.table.ts` |
 | In-process event bus | `platform/events/` |
+| MCP server, registry and transports | `platform/mcp/` |
+| Tools, resources and prompts of a domain | `modules/<m>/mcp/` |
 | Broker, queues, email/SMS/push transport | `platform/messaging/` |
 | Who to notify, templates, preferences | `modules/notifications/` |
 | Storage used by one module | `modules/<m>/adapters/` |
@@ -112,6 +115,10 @@ modules/posts/
 │   └── post-photo.service.ts
 ├── adapters/
 │   └── image-storage.adapter.ts
+├── mcp/
+│   ├── list-posts.tool.ts
+│   ├── post.resource.ts
+│   └── summarize-post.prompt.ts
 ├── listeners/
 │   └── notify-post-created.listener.ts
 ├── post.models.ts
@@ -144,6 +151,9 @@ modules/posts/
 | HTTP entry | `*.controller.ts` |
 | What a module publishes | `*.events.ts` |
 | Who reacts | `*.listener.ts` |
+| An MCP tool | `*.tool.ts` |
+| An MCP resource | `*.resource.ts` |
+| An MCP prompt | `*.prompt.ts` |
 | Domain types | `*.models.ts` |
 | Aggregate tables (ORM) | `*.table.ts` |
 | Module errors | `*.errors.ts` |
@@ -165,6 +175,9 @@ modules/posts/
 | Events | `<aggregate>.events.ts` | Define the aggregate's events: name and payload | Have logic or group events from another aggregate |
 | Errors | `<aggregate>.errors.ts` | Define the aggregate's errors with `code` and message | Have logic or map to HTTP |
 | Listeners | `listeners/<reaction>.listener.ts` | React to internal or other modules' events | Replace the reacting module's own rules |
+| MCP tools | `mcp/<action>-<aggregate>.tool.ts` | Expose a use case over MCP; forward the credential to the API | Contain rules, import repos or decide permissions |
+| MCP resources | `mcp/<aggregate>.resource.ts` | Read-only representation of an entity or document | Write state, read the DB or expose files |
+| MCP prompts | `mcp/<action>-<aggregate>.prompt.ts` | Reusable instruction for the agent | Execute tools, contain secrets or rules |
 | Contract | `index.ts` | Module public surface | Export models or internals for convenience |
 
 ## 6. Passive models
@@ -276,6 +289,15 @@ Controller ──► Query ──► ReadRepo ──► DTO
 - The command decides **what** to do and in what order; it does not know **how** it is stored.
 - The event is published **after** confirming the write.
 
+MCP (proxy):
+
+```text
+Agent ──Bearer──► MCP ──Bearer──► API ──► Command/Query ──► ...
+```
+
+- MCP does not execute logic: it forwards the credential and translates the result.
+- Authorization (identity, scopes, organization, ownership) is resolved by the API.
+
 ## 12. Events and listeners
 
 - The event is defined in the module that produces it: `<aggregate>.events.ts`.
@@ -333,6 +355,7 @@ export { PostCreatedEvent, type PostCreatedPayload } from './post.events';
 
 Full hexagonal architecture, ports and interfaces for each dependency, DI containers,
 base classes for commands/handlers, event sourcing, command buses, `domain/application/infrastructure` layers,
-microservices per domain, generic repositories, `BaseRepository<T>`, generic `utils/` and `helpers/`.
+microservices per domain, generic repositories, `BaseRepository<T>`, generic `utils/` and `helpers/`,
+embedded MCP with direct DB access, service accounts and generic CRUD tools.
 
 They are valid options given a concrete need. They are adopted with a short ADR and documented in `AGENTS.md`.

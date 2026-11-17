@@ -27,10 +27,14 @@ backend/
 ├── conventions/
 │   ├── architecture.{es,en}.md      # principios, estructura, responsabilidades, eventos
 │   ├── code-conventions.{es,en}.md  # sufijos, código, DTOs, errores, config, terceros
+│   ├── mcp.{es,en}.md               # MCP proxy, auth, tools, resources, prompts
 │   └── testing.{es,en}.md           # niveles, dobles, integración
 ├── templates/
 │   ├── AGENTS.{es,en}.md            # plantilla raíz backend
-│   └── module-AGENTS.{es,en}.md     # plantilla por módulo backend
+│   ├── module-AGENTS.{es,en}.md     # plantilla por módulo backend
+│   ├── mcp-tool.{es,en}.md          # plantilla de tool MCP
+│   ├── mcp-resource.{es,en}.md      # plantilla de resource MCP
+│   └── mcp-prompt.{es,en}.md        # plantilla de prompt MCP
 ├── examples/
 │   └── module-posts.{es,en}.md      # implementación de referencia backend
 └── ports/

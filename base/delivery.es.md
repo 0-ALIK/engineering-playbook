@@ -46,6 +46,7 @@ Checklist antes de pedir review:
 - Ruptura: renombrar/quitar/cambiar tipo. Requiere versión (`v2`, `fieldV2`), período de convivencia y aviso.
 - Un consumidor debe tolerar campos nuevos desconocidos (no romper por un campo extra).
 - Los contratos versionados indican versión y fecha de retiro de la anterior.
+- Los nombres y schemas de tools, resources y prompts MCP son contratos: cambio aditivo o versión nueva + snapshot.
 
 ## 5. Dependencias
 

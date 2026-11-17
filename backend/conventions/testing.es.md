@@ -88,3 +88,12 @@ npm run test:integration
 npm run test:e2e
 npm run test:watch
 ```
+
+## 9. MCP
+
+- Unitario del handler con un API client falso: input, scope y salida.
+- Contrato: snapshot de `tools/list`, `resources/list` y `prompts/list`; nombres únicos y descripciones no vacías.
+- Proxy: el handler reenvía exactamente el bearer y no usa otra credencial.
+- Matriz de auth: sin token, inválido, expirado, sin scope, organización ajena, recurso ajeno, válido.
+- Integración: cliente MCP real con transporte en memoria (`initialize`, `tools/call`).
+- stdio: subproceso que arranca, responde `initialize` y no escribe nada más en stdout.
