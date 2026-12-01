@@ -31,14 +31,18 @@ backend/
 │   └── testing.{es,en}.md           # niveles, dobles, integración
 ├── templates/
 │   ├── AGENTS.{es,en}.md            # plantilla raíz backend
+│   ├── AGENTS.go.{es,en}.md         # plantilla raíz Go
 │   ├── module-AGENTS.{es,en}.md     # plantilla por módulo backend
+│   ├── module-AGENTS.go.{es,en}.md  # plantilla por módulo Go
 │   ├── mcp-tool.{es,en}.md          # plantilla de tool MCP
 │   ├── mcp-resource.{es,en}.md      # plantilla de resource MCP
 │   └── mcp-prompt.{es,en}.md        # plantilla de prompt MCP
 ├── examples/
-│   └── module-posts.{es,en}.md      # implementación de referencia backend
+│   ├── module-posts.{es,en}.md      # implementación de referencia backend
+│   └── module-posts-go.{es,en}.md   # implementación de referencia Go
 └── ports/
-    └── nestjs.{es,en}.md            # traducción a NestJS
+    ├── nestjs.{es,en}.md            # traducción a NestJS
+    └── go.{es,en}.md                # traducción a Go
 frontend/
 ├── conventions/
 │   ├── architecture.{es,en}.md      # módulos, pages, widgets, components, services, api

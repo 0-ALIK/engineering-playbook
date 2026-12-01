@@ -4,7 +4,7 @@ Referencia TypeScript. Si el proyecto usa otro lenguaje, se mantiene la estructu
 
 ## 1. Estilo base
 
-- Sufijos obligatorios: ver `architecture.md` §4.1.
+- Sufijos obligatorios: ver `architecture.md` §4.1. En Go, un package por módulo: todos los archivos en `internal/<modulo>` y el rol por sufijo; ver `ports/go.md` §3.
 - Archivos en `kebab-case` con sufijo de rol: `create-post.command.ts`.
 - Un archivo por responsabilidad, con un símbolo principal. Excepción: `<agregado>.events.ts` y
   `<agregado>.errors.ts` agrupan por agregado.

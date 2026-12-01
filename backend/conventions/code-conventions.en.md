@@ -4,7 +4,7 @@ TypeScript reference. If the project uses another language, the structure is kep
 
 ## 1. Base style
 
-- Mandatory suffixes: see `architecture.en.md` §4.1.
+- Mandatory suffixes: see `architecture.en.md` §4.1. In Go, one package per module: all files in `internal/<module>` and the role in the suffix; see `ports/go.md` §3.
 - Files in `kebab-case` with role suffix: `create-post.command.ts`.
 - One file per responsibility, with a main symbol. Exception: `<aggregate>.events.ts` and
   `<aggregate>.errors.ts` group by aggregate.

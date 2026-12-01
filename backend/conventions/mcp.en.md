@@ -48,6 +48,7 @@ src/
 - `platform/mcp/` does not know domains and does not import `modules/`.
 - `src/mcp.ts` composes and starts; it contains no logic.
 - One tool, resource or prompt per file, with a role suffix.
+- In Go there is no `modules/<m>/mcp/`: the module is a package and primitives are `<action>_mcp_tool.go`, `<aggregate>_mcp_resource.go` and `<action>_mcp_prompt.go` files in that package. See `ports/go.md`.
 
 ## 3. Authentication
 

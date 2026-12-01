@@ -24,12 +24,16 @@ La métrica principal no es cuántas capas existen, sino **cuánto contexto nece
 | [backend/conventions/testing.md](backend/conventions/testing.es.md) | Niveles, dobles, integración y cobertura | Se agrega o cambia comportamiento |
 | [backend/conventions/mcp.md](backend/conventions/mcp.es.md) | MCP proxy, auth, tools, resources, prompts, transporte y testing | Se expone el backend por MCP |
 | [backend/templates/AGENTS.md](backend/templates/AGENTS.es.md) | Plantilla de `AGENTS.md` raíz | Se inicia un proyecto backend |
+| [backend/templates/AGENTS.go.md](backend/templates/AGENTS.go.es.md) | Plantilla de `AGENTS.md` raíz para Go | Se inicia un proyecto Go |
 | [backend/templates/module-AGENTS.md](backend/templates/module-AGENTS.es.md) | Plantilla por módulo | Se crea un módulo backend |
+| [backend/templates/module-AGENTS.go.md](backend/templates/module-AGENTS.go.es.md) | Plantilla por módulo Go | Se crea un módulo Go |
 | [backend/templates/mcp-tool.md](backend/templates/mcp-tool.es.md) | Plantilla de tool MCP | Se expone un caso de uso por MCP |
 | [backend/templates/mcp-resource.md](backend/templates/mcp-resource.es.md) | Plantilla de resource MCP | Se expone una entidad de solo lectura |
 | [backend/templates/mcp-prompt.md](backend/templates/mcp-prompt.es.md) | Plantilla de prompt MCP | Se agrega una instrucción reutilizable |
 | [backend/examples/module-posts.md](backend/examples/module-posts.es.md) | Implementación de referencia | Hay dudas sobre la forma concreta |
+| [backend/examples/module-posts-go.md](backend/examples/module-posts-go.es.md) | Implementación de referencia en Go | El proyecto usa Go |
 | [backend/ports/nestjs.md](backend/ports/nestjs.es.md) | Traducción a NestJS | El proyecto usa NestJS |
+| [backend/ports/go.md](backend/ports/go.es.md) | Traducción a Go: un package por módulo, archivos planos por sufijo | El proyecto usa Go |
 
 ### Frontend
 
@@ -153,7 +157,7 @@ powershell -File scripts\sync-playbook.ps1 -Target C:\ruta\proyecto -Stack angul
 bash scripts/sync-playbook.sh --target ~/proyecto --stack angular --lang en --init
 ```
 
-El script elige el lado según el stack (`nestjs` → backend; `angular`, `react`, `react-native` →
+El script elige el lado según el stack (`nestjs`, `go` → backend; `angular`, `react`, `react-native` →
 frontend) y el idioma según `-Lang`/`--lang` (`es` por defecto). Copia solo los `*.es.md` o `*.en.md`
 del lado, y en el destino **quita el sufijo de idioma**: `architecture.es.md` → `architecture.md`.
 También reescribe los links internos para que apunten a los archivos sin sufijo. Copia

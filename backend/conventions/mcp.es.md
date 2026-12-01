@@ -48,6 +48,7 @@ src/
 - `platform/mcp/` no conoce dominios ni importa `modules/`.
 - `src/mcp.ts` compone y arranca; no contiene lógica.
 - Una tool, resource o prompt por archivo, con sufijo de rol.
+- En Go no existe `modules/<m>/mcp/`: el módulo es un package y las primitives son archivos `<accion>_mcp_tool.go`, `<agregado>_mcp_resource.go` y `<accion>_mcp_prompt.go` en ese package. Ver `ports/go.md`.
 
 ## 3. Autenticación
 

@@ -3,14 +3,14 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Uso: sync-playbook.sh --target <ruta> --stack <nestjs|angular|react|react-native> [--lang es|en] [--init] [--force] [--playbook <ruta>]
+Uso: sync-playbook.sh --target <ruta> --stack <nestjs|go|angular|react|react-native> [--lang es|en] [--init] [--force] [--playbook <ruta>]
 
 Copia base común + convenciones del lado, el port del stack, un ejemplo y la plantilla de módulo
 a <ruta>/docs/playbook.
 El idioma por defecto es es. Con --init crea AGENTS.md desde la plantilla del lado si no existe.
 Con --init --force la reemplaza.
 
-Lados: nestjs -> backend; angular, react, react-native -> frontend.
+Lados: nestjs, go -> backend; angular, react, react-native -> frontend.
 EOF
 }
 
@@ -46,9 +46,18 @@ esac
 
 case "$STACK" in
   nestjs) SIDE="backend"; EXAMPLE="module-posts" ;;
+  go) SIDE="backend"; EXAMPLE="module-posts-go" ;;
   angular|react|react-native) SIDE="frontend"; EXAMPLE="module-projects" ;;
   *) echo "Stack inválido: $STACK" >&2; exit 1 ;;
 esac
+
+if [[ "$STACK" == "go" ]]; then
+  AGENT_TEMPLATE="AGENTS.go"
+  MODULE_TEMPLATE="module-AGENTS.go"
+else
+  AGENT_TEMPLATE="AGENTS"
+  MODULE_TEMPLATE="module-AGENTS"
+fi
 
 if [[ ! -d "$PLAYBOOK_ROOT/base" || ! -d "$PLAYBOOK_ROOT/$SIDE" ]]; then
   echo "El playbook no tiene la estructura esperada (base/ y $SIDE/)" >&2
@@ -96,7 +105,7 @@ copy_lang_docs "$PLAYBOOK_ROOT/base" "$DOCS/conventions"
 copy_lang_docs "$PLAYBOOK_ROOT/$SIDE/conventions" "$DOCS/conventions"
 cp "$PLAYBOOK_ROOT/$SIDE/ports/$STACK.$PLAYBOOK_LANG.md" "$DOCS/ports/$STACK.md"
 cp "$PLAYBOOK_ROOT/$SIDE/examples/$EXAMPLE.$PLAYBOOK_LANG.md" "$DOCS/examples/$EXAMPLE.md"
-cp "$PLAYBOOK_ROOT/$SIDE/templates/module-AGENTS.$PLAYBOOK_LANG.md" "$DOCS/templates/module-AGENTS.md"
+cp "$PLAYBOOK_ROOT/$SIDE/templates/$MODULE_TEMPLATE.$PLAYBOOK_LANG.md" "$DOCS/templates/module-AGENTS.md"
 
 # Los documentos se copian sin el sufijo de idioma; los links internos también.
 while IFS= read -r -d '' file; do
@@ -147,14 +156,14 @@ fi
 
 if [[ ! -f "$TARGET/AGENTS.md" || ( "$INIT" == "true" && "$FORCE" == "true" ) ]]; then
   if [[ "$INIT" == "true" ]]; then
-    cp "$PLAYBOOK_ROOT/$SIDE/templates/AGENTS.$PLAYBOOK_LANG.md" "$TARGET/AGENTS.md"
+    cp "$PLAYBOOK_ROOT/$SIDE/templates/$AGENT_TEMPLATE.$PLAYBOOK_LANG.md" "$TARGET/AGENTS.md"
     TMP="$(mktemp)"
     sed "s/{{port}}/$STACK/g" "$TARGET/AGENTS.md" > "$TMP"
     mv "$TMP" "$TARGET/AGENTS.md"
     if [[ "$PLAYBOOK_LANG" == "es" ]]; then
-      echo "AGENTS.md creado desde $SIDE/templates/AGENTS.es.md. Completar los {{placeholders}}."
+      echo "AGENTS.md creado desde $SIDE/templates/$AGENT_TEMPLATE.es.md. Completar los {{placeholders}}."
     else
-      echo "AGENTS.md created from $SIDE/templates/AGENTS.en.md. Fill in the {{placeholders}}."
+      echo "AGENTS.md created from $SIDE/templates/$AGENT_TEMPLATE.en.md. Fill in the {{placeholders}}."
     fi
   else
     if [[ "$PLAYBOOK_LANG" == "es" ]]; then

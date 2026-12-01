@@ -4,7 +4,7 @@ param(
   [string]$Target,
 
   [Parameter(Mandatory = $true)]
-  [ValidateSet('nestjs', 'angular', 'react', 'react-native')]
+  [ValidateSet('nestjs', 'go', 'angular', 'react', 'react-native')]
   [string]$Stack,
 
   [ValidateSet('es', 'en')]
@@ -37,12 +37,21 @@ $PlaybookRoot = (Resolve-Path -LiteralPath $PlaybookRoot).Path
 
 $SideByStack = @{
   'nestjs'       = 'backend'
+  'go'           = 'backend'
   'angular'      = 'frontend'
   'react'        = 'frontend'
   'react-native' = 'frontend'
 }
 $Side = $SideByStack[$Stack]
-$Example = if ($Side -eq 'backend') { 'module-posts' } else { 'module-projects' }
+$Example = if ($Stack -eq 'go') {
+  'module-posts-go'
+} elseif ($Side -eq 'backend') {
+  'module-posts'
+} else {
+  'module-projects'
+}
+$AgentTemplate = if ($Stack -eq 'go') { 'AGENTS.go' } else { 'AGENTS' }
+$ModuleTemplate = if ($Stack -eq 'go') { 'module-AGENTS.go' } else { 'module-AGENTS' }
 
 $BaseDir = Join-Path $PlaybookRoot 'base'
 $SideDir = Join-Path $PlaybookRoot $Side
@@ -100,7 +109,7 @@ Copy-LangDocs -SourceDir $BaseDir -DestinationDir $ConventionsDest
 Copy-LangDocs -SourceDir (Join-Path $SideDir 'conventions') -DestinationDir $ConventionsDest
 Copy-Item -LiteralPath (Join-Path $SideDir "ports/$Stack.$Lang.md") -Destination (Join-Path $PortsDest "$Stack.md") -Force
 Copy-Item -LiteralPath (Join-Path $SideDir "examples/$Example.$Lang.md") -Destination (Join-Path $ExamplesDest "$Example.md") -Force
-Copy-Item -LiteralPath (Join-Path $SideDir "templates/module-AGENTS.$Lang.md") -Destination (Join-Path $TemplatesDest 'module-AGENTS.md') -Force
+Copy-Item -LiteralPath (Join-Path $SideDir "templates/$ModuleTemplate.$Lang.md") -Destination (Join-Path $TemplatesDest 'module-AGENTS.md') -Force
 
 # Los documentos se copian sin el sufijo de idioma; los links internos también.
 Get-ChildItem -LiteralPath $DocsRoot -Recurse -File -Filter '*.md' | ForEach-Object {
@@ -126,7 +135,7 @@ $Date = Get-Date -Format 'yyyy-MM-dd'
 
 if ($Lang -eq 'es') {
   $Text = @{
-    AgentsCreated = "AGENTS.md creado desde $Side/templates/AGENTS.es.md. Completar los {{placeholders}}."
+    AgentsCreated = "AGENTS.md creado desde $Side/templates/$AgentTemplate.es.md. Completar los {{placeholders}}."
     Placeholders  = 'AGENTS.md tiene placeholders sin completar:'
     NoAgents      = 'No existe AGENTS.md. Usar -Init para crearlo desde la plantilla.'
     Synced        = "Playbook $Side sincronizado en $DocsRoot (stack: $Stack, idioma: $Lang)."
@@ -147,7 +156,7 @@ playbook. Si hay cambios locales en estos archivos, se pierden en la próxima si
 "@
 } else {
   $Text = @{
-    AgentsCreated = "AGENTS.md created from $Side/templates/AGENTS.en.md. Fill in the {{placeholders}}."
+    AgentsCreated = "AGENTS.md created from $Side/templates/$AgentTemplate.en.md. Fill in the {{placeholders}}."
     Placeholders  = 'AGENTS.md has unfilled placeholders:'
     NoAgents      = 'AGENTS.md not found. Use -Init to create it from the template.'
     Synced        = "Playbook $Side synced to $DocsRoot (stack: $Stack, language: $Lang)."
@@ -174,7 +183,7 @@ $AgentsPath = Join-Path $Target 'AGENTS.md'
 $agentsExists = Test-Path -LiteralPath $AgentsPath
 
 if ($Init -and ((-not $agentsExists) -or $Force)) {
-  $TemplatePath = Join-Path $SideDir "templates/AGENTS.$Lang.md"
+  $TemplatePath = Join-Path $SideDir "templates/$AgentTemplate.$Lang.md"
   Copy-Item -LiteralPath $TemplatePath -Destination $AgentsPath -Force
   $content = [System.IO.File]::ReadAllText($AgentsPath, [System.Text.Encoding]::UTF8)
   $content = $content -replace '\{\{port\}\}', $Stack
