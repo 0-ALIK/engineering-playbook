@@ -67,7 +67,8 @@ export function aPost(overrides: Partial<Post> = {}): Post {
 
 ## 6. What is not tested
 
-- Getters, setters and trivial mappers without logic.
+- Trivial getters and setters. Exception: every output mapper has a test that pins its keys
+  (see `http-contract.md` §2).
 - Third-party libraries and frameworks.
 - Infrastructure configuration (that is verified by deploying).
 - Coverage as a numeric goal. 95% with fragile tests is worth less than 60% with the critical paths.

@@ -2,7 +2,7 @@
 
 ```ts
 // modules/{{module}}/mcp/{{action}}-{{aggregate}}.prompt.ts
-import { definePrompt } from '../../platform/mcp/define-prompt';
+import { definePrompt } from '@platform/mcp/define-prompt';
 
 export const {{symbol}}Prompt = definePrompt({
   name: '{{module}}_{{action}}',
@@ -10,13 +10,13 @@ export const {{symbol}}Prompt = definePrompt({
   description: '{{What reusable instruction it provides and what it is for.}}',
   args: {{schema}},
   requiredScopes: ['{{module}}:read'],
-  handler: async (args, ctx) => ({
+  handler: async (args) => ({
     messages: [
       {
         role: 'user',
         content: {
           type: 'text',
-          text: `{{Instruction with ${args}}}`,
+          text: `{{Instruction}}: ${args.{{argument}}}`,
         },
       },
     ],
@@ -27,3 +27,4 @@ export const {{symbol}}Prompt = definePrompt({
 - Optional: add it only when it provides a reusable instruction.
 - It does not execute tools, has no effects and contains no secrets.
 - It does not replace business rules.
+- Register the prompt in `modules/{{module}}/{{module}}.mcp.ts`.

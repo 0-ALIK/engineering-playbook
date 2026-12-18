@@ -2,8 +2,8 @@
 
 ```ts
 // modules/{{modulo}}/mcp/{{agregado}}.resource.ts
-import { defineResource } from '../../platform/mcp/define-resource';
-import { resourceJson } from '../../platform/mcp/result';
+import { defineResource } from '@platform/mcp/define-resource';
+import { resourceJson } from '@platform/mcp/result';
 
 export const {{agregado}}Resource = defineResource({
   uri: 'app://{{modulo}}/{{agregado}}/{id}',
@@ -21,3 +21,4 @@ export const {{agregado}}Resource = defineResource({
 - URI estable y sin rutas del filesystem.
 - Solo lectura: si modifica estado, es una tool.
 - Si el contenido es grande, devolver un resumen o paginar.
+- Registrar el resource en `modules/{{modulo}}/{{modulo}}.mcp.ts`.

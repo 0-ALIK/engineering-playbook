@@ -1,6 +1,6 @@
 # Reference example: `posts` module
 
-Minimal, complete implementation of a module following the conventions. It serves as a template:
+Minimal and complete implementation of a module following the conventions. It serves as a mold:
 copy the shape, not the domain.
 
 Domain: an author creates draft posts, adds photos, and publishes.
@@ -18,6 +18,7 @@ modules/posts/
 │   ├── create-post.dto.ts
 │   ├── add-photo.dto.ts
 │   ├── search-posts.dto.ts
+│   ├── post-summary.dto.ts
 │   └── post-response.dto.ts
 ├── services/
 │   └── post-publication.service.ts
@@ -33,6 +34,7 @@ modules/posts/
 ├── post.read-repo.ts
 ├── post.errors.ts
 ├── post.controller.ts
+├── posts.mcp.ts
 └── index.ts
 ```
 
@@ -42,6 +44,7 @@ modules/posts/
 // post.models.ts
 export interface Post {
   id: string;
+  organizationId: string;
   authorId: string;
   title: string;
   status: 'draft' | 'published';
@@ -60,22 +63,42 @@ export interface PostPhoto {
 
 ```ts
 // post.errors.ts
-import { AppError } from '../../platform/errors/app-error';
+import { AppError } from '@platform/errors/app-error';
 
 export class PostNotFoundError extends AppError {
   readonly code = 'POST_NOT_FOUND';
+  readonly kind = 'not_found';
   constructor(id: string) {
-    super(`Post ${id} does not exist`, { status: 404 });
+    super(`Post ${id} does not exist`);
   }
 }
 
 export class PostAlreadyPublishedError extends AppError {
   readonly code = 'POST_ALREADY_PUBLISHED';
+  readonly kind = 'conflict';
   constructor(id: string) {
-    super(`Post ${id} is already published`, { status: 409 });
+    super(`Post ${id} is already published`);
+  }
+}
+
+export class PostWithoutPhotosError extends AppError {
+  readonly code = 'POST_WITHOUT_PHOTOS';
+  readonly kind = 'invalid';
+  constructor(id: string) {
+    super(`Post ${id} needs at least one photo`);
+  }
+}
+
+export class NotPostAuthorError extends AppError {
+  readonly code = 'NOT_POST_AUTHOR';
+  readonly kind = 'forbidden';
+  constructor(id: string) {
+    super(`Only the author can publish post ${id}`);
   }
 }
 ```
+
+The `kind` is semantic; `platform/errors/http-status.ts` translates it to 404, 409, 422 or 403.
 
 ## DTOs
 
@@ -84,12 +107,13 @@ export class PostAlreadyPublishedError extends AppError {
 import { z } from 'zod';
 
 export const createPostSchema = z.object({
-  authorId: z.string().uuid(),
   title: z.string().min(1).max(200),
 });
 
 export type CreatePostDto = z.infer<typeof createPostSchema>;
 ```
+
+The author and the organization do not come in the body: they come from the `actor`.
 
 ```ts
 // dtos/post-response.dto.ts
@@ -100,6 +124,7 @@ export interface PostResponseDto {
   authorId: string;
   title: string;
   status: 'draft' | 'published';
+  createdAt: string;
   photos: PostPhotoResponseDto[];
 }
 
@@ -115,23 +140,27 @@ export function toPostResponse(post: Post, photos: PostPhoto[] = []): PostRespon
     authorId: post.authorId,
     title: post.title,
     status: post.status,
+    createdAt: post.createdAt.toISOString(),
     photos: photos.map((p) => ({ id: p.id, url: p.url, position: p.position })),
   };
 }
 ```
 
+`organizationId` is not part of the response: the mapper decides field by field what is exposed.
+
 ## Repositories
 
 ```ts
 // post.repo.ts
-import { db } from '../../platform/database/client';
+import { db } from '@platform/database/client';
 import type { Post, PostPhoto } from './post.models';
 
-export async function findById(id: string): Promise<Post | null> {
+export async function findById(id: string, organizationId: string): Promise<Post | null> {
   return db.queryOne<Post>(
-    `select id, author_id as "authorId", title, status, created_at as "createdAt"
-       from posts where id = $1`,
-    [id],
+    `select id, organization_id as "organizationId", author_id as "authorId", title, status,
+            created_at as "createdAt"
+       from posts where id = $1 and organization_id = $2`,
+    [id, organizationId],
   );
 }
 
@@ -144,9 +173,10 @@ export async function findPhotos(postId: string): Promise<PostPhoto[]> {
 }
 
 export async function insert(post: Post): Promise<void> {
-  await db.query('insert into posts (id, author_id, title, status, created_at) values ($1,$2,$3,$4,$5)', [
-    post.id, post.authorId, post.title, post.status, post.createdAt,
-  ]);
+  await db.query(
+    'insert into posts (id, organization_id, author_id, title, status, created_at) values ($1,$2,$3,$4,$5,$6)',
+    [post.id, post.organizationId, post.authorId, post.title, post.status, post.createdAt],
+  );
 }
 
 export async function updateStatus(id: string, status: Post['status']): Promise<void> {
@@ -162,47 +192,45 @@ export async function addPhoto(photo: PostPhoto): Promise<void> {
 
 ```ts
 // post.read-repo.ts
-import { db } from '../../platform/database/client';
-import type { PostResponseDto } from './dtos/post-response.dto';
+import { db } from '@platform/database/client';
+import type { Page } from '@platform/http/page';
+import type { PostSummaryDto } from './dtos/post-summary.dto';
 
-export async function getPostView(id: string): Promise<PostResponseDto | null> {
-  return db.queryOne<PostResponseDto>(
-    `select p.id, p.author_id as "authorId", p.title, p.status,
-            coalesce(json_agg(json_build_object('id', ph.id, 'url', ph.url, 'position', ph.position))
-                     filter (where ph.id is not null), '[]') as photos
-       from posts p
-       left join post_photos ph on ph.post_id = p.id
-      where p.id = $1
-      group by p.id`,
-    [id],
-  );
-}
-
-export async function searchPosts(term: string, limit: number, offset: number): Promise<PostResponseDto[]> {
-  return db.queryMany<PostResponseDto>(
+export async function searchPosts(
+  organizationId: string,
+  term: string,
+  page: number,
+  limit: number,
+): Promise<Page<PostSummaryDto>> {
+  const items = await db.queryMany<PostSummaryDto>(
     `select id, author_id as "authorId", title, status
        from posts
-      where title ilike $1
+      where organization_id = $1 and title ilike $2
       order by created_at desc
-      limit $2 offset $3`,
-    [`%${term}%`, limit, offset],
+      limit $3 offset $4`,
+    [organizationId, `%${term}%`, limit, (page - 1) * limit],
   );
+  const total = await db.count(
+    'select count(*) from posts where organization_id = $1 and title ilike $2',
+    [organizationId, `%${term}%`],
+  );
+  return { items, page, limit, total };
 }
 ```
+
+The projection lists the columns one by one: it is the output DTO's allowlist, never `select *`.
 
 ## Services
 
 ```ts
 // services/post-publication.service.ts
 import type { Post, PostPhoto } from '../post.models';
-import { PostAlreadyPublishedError } from '../post.errors';
+import { NotPostAuthorError, PostAlreadyPublishedError, PostWithoutPhotosError } from '../post.errors';
 
-export const MAX_PHOTOS = 10;
-
-export function assertCanPublish(post: Post, photos: PostPhoto[]): void {
+export function assertCanPublish(post: Post, photos: PostPhoto[], userId: string): void {
+  if (post.authorId !== userId) throw new NotPostAuthorError(post.id);
   if (post.status === 'published') throw new PostAlreadyPublishedError(post.id);
-  if (photos.length === 0) throw new Error('A post needs at least one photo');
-  if (photos.length > MAX_PHOTOS) throw new Error(`Maximum ${MAX_PHOTOS} photos`);
+  if (photos.length === 0) throw new PostWithoutPhotosError(post.id);
 }
 ```
 
@@ -213,7 +241,7 @@ Pure function: it does not touch DB or HTTP. The command decides when to call it
 ```ts
 // adapters/image-storage.adapter.ts
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
-import { config } from '../../platform/configuration/config';
+import { config } from '@platform/configuration/config';
 
 const client = new S3Client({ region: config.aws.region });
 
@@ -229,17 +257,19 @@ The only file in the module that knows the SDK. It returns a URL, not an AWS obj
 
 ```ts
 // commands/create-post.command.ts
+import { newId } from '@platform/configuration/ids';
+import { publish } from '@platform/events/bus';
+import type { Actor } from '@platform/security/actor';
 import type { CreatePostDto } from '../dtos/create-post.dto';
 import { toPostResponse, type PostResponseDto } from '../dtos/post-response.dto';
 import * as repo from '../post.repo';
-import { newId } from '../../platform/configuration/ids';
-import { publish } from '../../platform/events/bus';
 import { PostCreatedEvent } from '../post.events';
 
-export async function createPost(input: CreatePostDto): Promise<PostResponseDto> {
+export async function createPost(input: CreatePostDto, actor: Actor): Promise<PostResponseDto> {
   const post = {
     id: newId(),
-    authorId: input.authorId,
+    organizationId: actor.organizationId,
+    authorId: actor.userId,
     title: input.title,
     status: 'draft' as const,
     createdAt: new Date(),
@@ -254,19 +284,20 @@ export async function createPost(input: CreatePostDto): Promise<PostResponseDto>
 
 ```ts
 // commands/publish-post.command.ts
+import { publish } from '@platform/events/bus';
+import type { Actor } from '@platform/security/actor';
 import * as repo from '../post.repo';
 import { PostNotFoundError } from '../post.errors';
 import { assertCanPublish } from '../services/post-publication.service';
 import { toPostResponse, type PostResponseDto } from '../dtos/post-response.dto';
-import { publish } from '../../platform/events/bus';
 import { PostPublishedEvent } from '../post.events';
 
-export async function publishPost(postId: string): Promise<PostResponseDto> {
-  const post = await repo.findById(postId);
+export async function publishPost(postId: string, actor: Actor): Promise<PostResponseDto> {
+  const post = await repo.findById(postId, actor.organizationId);   // another organization → null
   if (!post) throw new PostNotFoundError(postId);
 
   const photos = await repo.findPhotos(postId);
-  assertCanPublish(post, photos);                    // rule
+  assertCanPublish(post, photos, actor.userId);      // rule
   await repo.updateStatus(postId, 'published');      // persistence
   await publish(PostPublishedEvent, { postId, publishedAt: new Date().toISOString() });
 
@@ -278,26 +309,32 @@ export async function publishPost(postId: string): Promise<PostResponseDto> {
 
 ```ts
 // queries/search-posts.query.ts
+import type { Page } from '@platform/http/page';
+import type { Actor } from '@platform/security/actor';
 import * as readRepo from '../post.read-repo';
 import type { SearchPostsDto } from '../dtos/search-posts.dto';
-import type { PostResponseDto } from '../dtos/post-response.dto';
+import type { PostSummaryDto } from '../dtos/post-summary.dto';
 
-export async function searchPosts(input: SearchPostsDto): Promise<PostResponseDto[]> {
-  return readRepo.searchPosts(input.term, input.limit ?? 20, input.offset ?? 0);
+export async function searchPosts(input: SearchPostsDto, actor: Actor): Promise<Page<PostSummaryDto>> {
+  return readRepo.searchPosts(actor.organizationId, input.term, input.page, input.limit);
 }
 ```
 
 ```ts
 // queries/get-post.query.ts
-import * as readRepo from '../post.read-repo';
-import type { PostResponseDto } from '../dtos/post-response.dto';
+import type { Actor } from '@platform/security/actor';
+import * as repo from '../post.repo';
+import { PostNotFoundError } from '../post.errors';
+import { toPostResponse, type PostResponseDto } from '../dtos/post-response.dto';
 
-export async function getPost(id: string): Promise<PostResponseDto | null> {
-  return readRepo.getPostView(id);
+export async function getPost(id: string, actor: Actor): Promise<PostResponseDto> {
+  const post = await repo.findById(id, actor.organizationId);
+  if (!post) throw new PostNotFoundError(id);
+  return toPostResponse(post, await repo.findPhotos(id));
 }
 ```
 
-No services: it is a pure read against the read repo.
+No services: it is a pure read. `SearchPostsDto` validates `page` (≥ 1) and `limit` (1–100, default 20).
 
 ## Events
 
@@ -305,7 +342,7 @@ One file per aggregate. Integration events share the file and are distinguished 
 
 ```ts
 // post.events.ts
-import { defineEvent } from '../../platform/events/define-event';
+import { defineEvent } from '@platform/events/define-event';
 
 export interface PostCreatedPayload {
   postId: string;
@@ -323,19 +360,19 @@ export const PostPublishedEvent = defineEvent<PostPublishedPayload>('post.publis
 
 ## MCP
 
-MCP is a proxy: it forwards the bearer to the API and does not access the DB. Primitives are exported
-from `mcp/index.ts` and registered in `src/mcp.ts`.
+MCP is a proxy: it forwards the bearer to the API and does not access the DB. The primitives are listed in
+`posts.mcp.ts`, which is the only part of the module that `src/mcp.ts` imports.
 
 ```ts
 // mcp/list-posts.tool.ts
-import { defineTool } from '../../../platform/mcp/define-tool';
-import { ok } from '../../../platform/mcp/result';
+import { defineTool } from '@platform/mcp/define-tool';
+import { ok } from '@platform/mcp/result';
 import { searchPostsSchema } from '../dtos/search-posts.dto';
 
 export const listPostsTool = defineTool({
   name: 'posts_list',
   title: 'List posts',
-  description: 'Lists posts with cursor pagination. Use it to find a post id. Read-only.',
+  description: 'Lists posts with page/limit pagination. Use it to find a post id. Read-only.',
   input: searchPostsSchema,
   requiredScopes: ['posts:read'],
   annotations: { readOnlyHint: true },
@@ -345,8 +382,8 @@ export const listPostsTool = defineTool({
 
 ```ts
 // mcp/post.resource.ts
-import { defineResource } from '../../../platform/mcp/define-resource';
-import { resourceJson } from '../../../platform/mcp/result';
+import { defineResource } from '@platform/mcp/define-resource';
+import { resourceJson } from '@platform/mcp/result';
 
 export const postResource = defineResource({
   uri: 'app://posts/post/{id}',
@@ -364,7 +401,7 @@ export const postResource = defineResource({
 ```ts
 // mcp/summarize-post.prompt.ts
 import { z } from 'zod';
-import { definePrompt } from '../../../platform/mcp/define-prompt';
+import { definePrompt } from '@platform/mcp/define-prompt';
 
 export const summarizePostPrompt = definePrompt({
   name: 'posts_summarize',
@@ -379,7 +416,11 @@ export const summarizePostPrompt = definePrompt({
 ```
 
 ```ts
-// mcp/index.ts
+// posts.mcp.ts
+import { listPostsTool } from './mcp/list-posts.tool';
+import { postResource } from './mcp/post.resource';
+import { summarizePostPrompt } from './mcp/summarize-post.prompt';
+
 export const postsMcp = {
   tools: [listPostsTool],
   resources: [postResource],
@@ -389,7 +430,8 @@ export const postsMcp = {
 
 ```ts
 // src/mcp.ts
-import { createMcpServer, registerMcp, startStdio } from './platform/mcp/server';
+import { createMcpServer, registerMcp, startStdio } from '@platform/mcp/server';
+import { postsMcp } from '@modules/posts/posts.mcp';   // single exception to importing through index.ts
 
 const server = createMcpServer();
 registerMcp(server, postsMcp);
@@ -397,7 +439,7 @@ await startStdio(server);
 ```
 
 - `posts_list` requires `posts:read`; the API validates identity, organization and ownership.
-- The handler imports neither `post.repo.ts` nor `post.read-repo.ts`.
+- Neither the handler nor `src/mcp.ts` loads `post.repo.ts`, commands or `platform/database`.
 - In stdio, logs go to stderr.
 
 ## Controller
@@ -405,33 +447,36 @@ await startStdio(server);
 ```ts
 // post.controller.ts
 import { Router } from 'express';
+import { requireScopes } from '@platform/security/require-scopes';
 import { createPostSchema } from './dtos/create-post.dto';
+import { searchPostsSchema } from './dtos/search-posts.dto';
 import { createPost } from './commands/create-post.command';
 import { publishPost } from './commands/publish-post.command';
 import { getPost } from './queries/get-post.query';
-import { PostNotFoundError } from './post.errors';
+import { searchPosts } from './queries/search-posts.query';
 
+// Express 5: async errors reach the global handler on their own, which translates `kind` → status.
 export const postRoutes = Router();
 
-postRoutes.post('/', async (req, res) => {
-  const input = createPostSchema.parse(req.body);   // validates and types
-  res.status(201).json(await createPost(input));
+postRoutes.get('/', requireScopes('posts:read'), async (req, res) => {
+  res.json(await searchPosts(searchPostsSchema.parse(req.query), req.actor));
 });
 
-postRoutes.post('/:id/publish', async (req, res, next) => {
-  try {
-    res.json(await publishPost(req.params.id));
-  } catch (error) {
-    next(error);                                     // the global handler maps code → HTTP
-  }
+postRoutes.post('/', requireScopes('posts:write'), async (req, res) => {
+  const input = createPostSchema.parse(req.body);   // validates and types; invalid → 422
+  res.status(201).json(await createPost(input, req.actor));
 });
 
-postRoutes.get('/:id', async (req, res) => {
-  const post = await getPost(req.params.id);
-  if (!post) throw new PostNotFoundError(req.params.id);
-  res.json(post);
+postRoutes.post('/:id/publish', requireScopes('posts:write'), async (req, res) => {
+  res.json(await publishPost(req.params.id, req.actor));
+});
+
+postRoutes.get('/:id', requireScopes('posts:read'), async (req, res) => {
+  res.json(await getPost(req.params.id, req.actor));
 });
 ```
+
+`req.actor` is built from the token by the global `platform/security` middleware.
 
 ## Public contract
 
@@ -449,20 +494,22 @@ export {
   type PostCreatedPayload,
   type PostPublishedPayload,
 } from './post.events';
-export { postsMcp } from './mcp';
 ```
 
-Another module can do `import { createPost } from '../posts'`. Nothing else.
+Another module can do `import { createPost } from '@modules/posts'`. Nothing else.
 `posts` publishes events but does not consume them, so it does not expose `registerListeners()`.
+`postsMcp` is not here: only `src/mcp.ts` imports it, from `posts.mcp.ts`.
 
 ## Listener in the reacting module
 
 ```ts
 // modules/notifications/listeners/notify-post-created.listener.ts
-import { PostCreatedEvent, type PostCreatedPayload } from '../../posts';
+import type { EventBus } from '@platform/events/bus';
+import { PostCreatedEvent, type PostCreatedPayload } from '@modules/posts';
+import { sendPush } from '../adapters/push.adapter';
 
 export async function notifyPostCreated(payload: PostCreatedPayload): Promise<void> {
-  await sendPush(payload.authorId, 'Your post was created'); // module adapter
+  await sendPush(payload.authorId, 'Your post was created');
 }
 
 export function registerListeners(bus: EventBus): void {
@@ -474,8 +521,8 @@ export function registerListeners(bus: EventBus): void {
 
 ```ts
 // platform/configuration/composition.ts
-import type { EventBus } from '../events/bus';
-import { registerListeners as registerNotificationListeners } from '../../modules/notifications';
+import type { EventBus } from '@platform/events/bus';
+import { registerListeners as registerNotificationListeners } from '@modules/notifications';
 
 export function compose(bus: EventBus): void {
   registerNotificationListeners(bus);
@@ -484,10 +531,10 @@ export function compose(bus: EventBus): void {
 
 ```ts
 // main.ts
-import { config } from './platform/configuration/config';
-import { bus } from './platform/events/bus';
-import { compose } from './platform/configuration/composition';
-import { startServer } from './platform/http/server';
+import { config } from '@platform/configuration/config';
+import { bus } from '@platform/events/bus';
+import { compose } from '@platform/configuration/composition';
+import { startServer } from '@platform/http/server';
 
 compose(bus);
 startServer(config.port);
@@ -497,9 +544,11 @@ startServer(config.port);
 
 - One file per use case, with a predictable name.
 - Business rule in a pure service; the command only orchestrates.
-- Read repo returning a ready DTO, without rebuilding the aggregate.
+- Errors with a semantic `kind`, without HTTP statuses in the domain.
+- `actor` from the token: the organization filters in the repo and authorship is validated in the service.
+- Read repo with an explicit projection and a `page`/`limit`/`total` paginated response.
 - Adapter that isolates the SDK: changing it does not touch the rest of the module.
-- Controller without logic: validates, delegates, maps errors.
-- Small, explicit public contract.
+- Controller without logic: declares scopes, validates and delegates.
+- Small, explicit public contract; the MCP registry lives apart.
 - The event is published in `posts` and consumed in `notifications`, without importing internals.
 - MCP is a proxy: it forwards the bearer to the API and does not touch the DB.

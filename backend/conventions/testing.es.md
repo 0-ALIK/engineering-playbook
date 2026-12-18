@@ -67,7 +67,8 @@ export function aPost(overrides: Partial<Post> = {}): Post {
 
 ## 6. Qué no se testea
 
-- Getters, setters y mappers triviales sin lógica.
+- Getters y setters triviales. Excepción: cada mapper de salida tiene un test que fija sus claves
+  (ver `http-contract.md` §2).
 - Librerías de terceros y frameworks.
 - Configuración de infraestructura (eso se verifica desplegando).
 - Cobertura como objetivo numérico. Un 95% con tests frágiles vale menos que un 60% con los caminos críticos.

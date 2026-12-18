@@ -4,7 +4,7 @@ Referencia TypeScript. Si el proyecto usa otro lenguaje, se mantiene la estructu
 
 ## 1. Estilo base
 
-- Sufijos obligatorios: ver `architecture.md` §4.1. En Go, un package por módulo: todos los archivos en `internal/<modulo>` y el rol por sufijo; ver `ports/go.md` §3.
+- Sufijos obligatorios: ver `architecture.md` §4.1. Otro lenguaje los adapta en su port.
 - Archivos en `kebab-case` con sufijo de rol: `create-post.command.ts`.
 - Un archivo por responsabilidad, con un símbolo principal. Excepción: `<agregado>.events.ts` y
   `<agregado>.errors.ts` agrupan por agregado.
@@ -23,16 +23,20 @@ Orden, separados por grupo:
 // 1. externos
 import { z } from 'zod';
 
-// 2. plataforma
-import { db } from '../../platform/database/client';
+// 2. plataforma y otros módulos, por alias
+import { db } from '@platform/database/client';
+import { PostCreatedEvent } from '@modules/posts';
 
 // 3. mismo módulo, relativos
 import type { Post } from '../post.models';
 import { insertPost } from '../post.repo';
 ```
 
-- Dentro del módulo: rutas relativas.
-- Entre módulos: solo `../../<modulo>` (el `index.ts`). Nunca rutas profundas.
+- Aliases en `tsconfig.json` (`paths`): `@platform/*` → `src/platform/*` y `@modules/*` → `src/modules/*`.
+  La ruta no depende de la profundidad del archivo.
+- Dentro del módulo: rutas relativas. Nunca `@modules/<propio>` ni `../../platform`.
+- Entre módulos: solo `@modules/<modulo>` (el `index.ts`). `@modules/<modulo>/...` está prohibido y
+  se verifica con `no-restricted-imports` o con `grep -rE "from '@modules/[^/']+/" src`.
 - `import type` para tipos. Evita ciclos en runtime.
 - Sin barrels internos (`commands/index.ts`). Un barrel más es una indirección más que un agente debe abrir.
 - Ciclos de imports: prohibidos. Si aparecen, la responsabilidad está mal ubicada.
@@ -42,7 +46,7 @@ import { insertPost } from '../post.repo';
 - `interface` para formas de objetos del dominio; `type` para uniones, alias y utilidades.
 - Sin `enum` de TypeScript: usar uniones de strings (`'draft' | 'published'`), se serializan y se grepean mejor.
 - Los modelos no importan nada del proyecto: solo tipos primitivos y otros modelos del mismo archivo/módulo.
-- Fechas: `Date` en el dominio, ISO 8601 en el borde.
+- Fechas: `Date` en el dominio, ISO 8601 en el borde (formato en `http-contract.md` §1).
 - IDs: `string` (UUID/ULID). No autoincrementales en la API pública.
 - Opcionales explícitos: `campo?: string` no es lo mismo que `campo: string | null`. Elegir y ser consistente
   (recomendado: `null` para "ausente en base", `?` para "no enviado por el cliente").
@@ -57,7 +61,6 @@ import { z } from 'zod';
 
 export const createPostSchema = z.object({
   title: z.string().min(1).max(200),
-  authorId: z.string().uuid(),
 });
 
 export type CreatePostDto = z.infer<typeof createPostSchema>;
@@ -67,17 +70,19 @@ export type CreatePostDto = z.infer<typeof createPostSchema>;
 - Un DTO por operación y por dirección. No se reutiliza el DTO de escritura como respuesta.
 - El schema y el tipo viven en el mismo archivo.
 - Si el proyecto usa un validador de clases (NestJS + `class-validator`), el DTO es la clase
-  decorada y el port define el pipe y la configuración global (ver `ports/nestjs.md`).
+  decorada y el port del stack define el pipe y la configuración global.
 - El controller valida con el schema y pasa el tipo ya validado al comando/query.
 - Nunca se pasa el `req`/`res` hacia adentro.
-- La respuesta se arma con un mapper explícito (`toPostResponse`), no devolviendo la fila de la base.
+- El input nunca trae `userId`, `organizationId` ni `role`: salen del `actor` (ver `architecture.md` §11).
+- La respuesta es un DTO de salida armado con un mapper explícito (`toPostResponse`), nunca la fila
+  de la base (ver `http-contract.md` §2).
 
 ## 5. Comandos y queries
 
 ```ts
 // commands/add-photo.command.ts
-export async function addPhoto(input: AddPhotoDto): Promise<PostPhotoResponseDto> {
-  const post = await findPostOrFail(input.postId);
+export async function addPhoto(input: AddPhotoDto, actor: Actor): Promise<PostPhotoResponseDto> {
+  const post = await findPostOrFail(input.postId, actor.organizationId);
   const photo = buildPhoto(post, input);        // regla en services/
   await repo.addPhoto(photo);                  // persistencia
   await publish(PostPhotoAddedEvent, { postId: post.id, photoId: photo.id });
@@ -86,26 +91,31 @@ export async function addPhoto(input: AddPhotoDto): Promise<PostPhotoResponseDto
 ```
 
 - Reciben y devuelven DTOs (o un escalar cuando el caso de uso tiene un único identificador), nunca entidades HTTP.
+- Si dependen de quién actúa, reciben `actor: Actor` como segundo parámetro.
 - Validan la **existencia** y el **estado** de lo que necesitan (404/409), no el formato (eso ya se validó).
 - Un comando puede devolver `void`, un DTO o un resultado tipado. No devuelve el agregado completo.
 - Nombres en imperativo: `createPost`, `addPhoto`, `confirmOrder`, `cancelInvoice`.
 
 ## 6. Errores
 
-- Un error de dominio tiene `code` estable (string) y `message` legible.
+- Un error de dominio tiene `code` estable (string), `message` legible y `kind` semántico:
+  `not_found`, `conflict`, `invalid` o `forbidden`.
 - Viven en `platform/errors/app-error.ts` (base) y `<agregado>.errors.ts` (propios del módulo).
 
 ```ts
 // posts/post.errors.ts
 export class PostNotFoundError extends AppError {
   readonly code = 'POST_NOT_FOUND';
+  readonly kind = 'not_found';
   constructor(id: string) {
-    super(`Post ${id} no existe`, { status: 404 });
+    super(`Post ${id} no existe`);
   }
 }
 ```
 
-- El dominio lanza; el borde traduce. El mapeo `code → HTTP` vive en `platform/errors` o en el controller.
+- El dominio lanza; el borde traduce. `platform/errors/http-status.ts` mapea `kind → status`
+  (`not_found` 404, `conflict` 409, `invalid` 422, `forbidden` 403) y arma el cuerpo de
+  `http-contract.md` §4. El dominio no conoce status HTTP y `platform/` no conoce los `code` de cada módulo.
 - No se usan códigos HTTP en el dominio; no se usa `throw new Error('algo salió mal')`.
 - Errores esperables: no se loguean como error, se devuelven. Errores inesperados: se loguean con contexto y se devuelve 500 genérico.
 - Sin `try/catch` que trague la excepción. Si se captura, se hace algo con ella.
@@ -162,7 +172,7 @@ Al agregar una dependencia, además de `delivery.md` §5:
 
 - Solo el **por qué**: decisión no obvia, workaround con link al issue, invariante que no se ve en el tipo.
 - Nada de comentarios que repiten el código.
-- `TODO` requiere dueño y contexto: `// TODO(flavio): ...`. Sin dueño, se borra.
+- `TODO` requiere dueño y contexto: `// TODO(<dueño>): ...`. Sin dueño, se borra.
 - Código muerto: se borra. Git lo guarda.
 
 ## 13. Tests

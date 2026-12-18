@@ -1,4 +1,4 @@
-# AGENTS.md — Módulo {{module}} (Go)
+# AGENTS.md — Módulo {{modulo}} (Go)
 
 {{Una frase: qué problema del negocio resuelve este package y qué NO resuelve.}}
 
@@ -12,37 +12,37 @@ No hace falta leer el playbook completo ni el resto del módulo.
 
 ## Agregado principal
 
-- Entidad: `{{Aggregate}}` (`internal/{{module}}/{{aggregate}}_models.go`)
+- Entidad: `{{Agregado}}` (`internal/{{modulo}}/{{agregado}}_models.go`)
 - Identidad: `{{id: string (UUID)}}`
 - Estados válidos: {{`draft` → `published`; desde `published` no se vuelve}}
 
 ## Estructura
 
 ```text
-internal/{{module}}/                 # package {{module}}
-├── {{aggregate}}_models.go
-├── {{aggregate}}_contract.go
-├── {{aggregate}}_dto.go
-├── {{action}}_command.go
-├── {{action}}_query.go
-├── {{aggregate}}_service.go
-├── {{aggregate}}_repository.go
-├── {{aggregate}}_read_repository.go
-├── {{aggregate}}_handler.go
-├── {{aggregate}}_errors.go
-├── {{aggregate}}_events.go
-├── {{reaction}}_listener.go
-├── {{action}}_mcp_tool.go
-├── {{aggregate}}_mcp_resource.go
-├── {{action}}_mcp_prompt.go
-└── {{action}}_test.go
+internal/{{modulo}}/                 # package {{modulo}}
+├── {{agregado}}_models.go
+├── {{agregado}}_contract.go
+├── {{agregado}}_dto.go
+├── {{accion}}_command.go
+├── {{accion}}_query.go
+├── {{agregado}}_service.go
+├── {{agregado}}_repository.go
+├── {{agregado}}_read_repository.go
+├── {{agregado}}_handler.go
+├── {{agregado}}_errors.go
+├── {{agregado}}_events.go
+├── {{reaccion}}_listener.go
+├── {{accion}}_mcp_tool.go
+├── {{agregado}}_mcp_resource.go
+├── {{accion}}_mcp_prompt.go
+└── {{accion}}_test.go
 ```
 
 Todo el módulo es **un solo package**. No se crean subdirectorios `commands/`, `queries/` ni `dtos/`.
 
 ## Contrato público
 
-El package `{{module}}` exporta:
+El package `{{modulo}}` exporta:
 
 - Handlers y `RegisterRoutes(mux *http.ServeMux)`: {{...}}
 - Casos de uso: {{CreatePost, GetPost}}
@@ -50,15 +50,15 @@ El package `{{module}}` exporta:
 - `RegisterPostListeners(bus)`: {{...}}
 - `Register...MCP(server, api)`: {{...}}
 
-Otros módulos importan **solo** `app/internal/{{module}}`. No existe un subpaquete al que importar.
+Otros módulos importan **solo** `app/internal/{{modulo}}`. No existe un subpaquete al que importar.
 Consumen casos de uso, DTOs y eventos; no importan handlers ni repositorios.
 
 ## Depende de
 
 | Package / sistema | Para qué | Vía |
 | --- | --- | --- |
-| `app/internal/{{other}}` | {{...}} | Contrato del package |
-| `{{system}}` | {{subir archivos}} | `{{system}}_adapter.go` |
+| `app/internal/{{otro}}` | {{...}} | Contrato del package |
+| `{{sistema}}` | {{subir archivos}} | `{{sistema}}_adapter.go` |
 | `app/internal/platform/{{area}}` | {{persistencia}} | `platform/{{area}}` |
 
 ## Tablas propias
@@ -73,9 +73,9 @@ No se leen ni escriben tablas de otros módulos.
 
 | Primitiva | Archivo | Nombre | Scopes |
 | --- | --- | --- | --- |
-| Tool | `{{action}}_mcp_tool.go` | `{{module}}_{{action}}` | `{{module}}:read` |
-| Resource | `{{aggregate}}_mcp_resource.go` | `app://{{module}}/{{aggregate}}/{id}` | `{{module}}:read` |
-| Prompt | `{{action}}_mcp_prompt.go` | `{{module}}_{{action}}` | `{{module}}:read` |
+| Tool | `{{accion}}_mcp_tool.go` | `{{modulo}}_{{accion}}` | `{{modulo}}:read` |
+| Resource | `{{agregado}}_mcp_resource.go` | `app://{{modulo}}/{{agregado}}/{id}` | `{{modulo}}:read` |
+| Prompt | `{{accion}}_mcp_prompt.go` | `{{modulo}}_{{accion}}` | `{{modulo}}:read` |
 
 - Las primitives llaman al API client con el bearer; no importan repos ni DB.
 - Se registran en `cmd/mcp/main.go`; el package solo exporta las definiciones.
@@ -89,8 +89,8 @@ Cada regla tiene un test table-driven.
 
 ## Tests
 
-- Unitarios: {{`go test ./internal/{{module}}/...`}}
-- Integración: {{`go test -race ./internal/{{module}}/...`}}
+- Unitarios: {{`go test ./internal/{{modulo}}/...`}}
+- Integración: {{`go test -race ./internal/{{modulo}}/...`}}
 - Handlers: `httptest` y repositorio falso.
 
 ## Particularidades
@@ -100,7 +100,7 @@ Cada regla tiene un test table-driven.
 ## No hacer en este módulo
 
 - {{Crear subdirectorios `commands/`, `queries/` o `dtos/` dentro del módulo.}}
-- {{Importar `internal/{{module}}` desde otro módulo esperando subpaquetes.}}
+- {{Importar `internal/{{modulo}}` desde otro módulo esperando subpaquetes.}}
 - {{Poner SQL en un handler o reglas en un repositorio.}}
 - {{Importar repos o DB desde una tool MCP.}}
 - {{...}}

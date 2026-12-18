@@ -34,6 +34,7 @@ No hace falta leer el playbook completo ni el resto del módulo.
 ├── {{agregado}}.read-repo.ts
 ├── {{agregado}}.errors.ts
 ├── {{agregado}}.controller.ts
+├── {{modulo}}.mcp.ts           # registro MCP (opcional)
 └── index.ts      # contrato público
 ```
 
@@ -47,7 +48,6 @@ Exporta únicamente:
 - DTOs de esos casos de uso: {{...}}
 - Eventos publicados: {{...}}
 - Registro de listeners (`registerListeners(bus)`), solo si el módulo reacciona a eventos.
-- `mcp` con tools, resources y prompts, solo si el módulo los expone.
 
 No exporta modelos internos, repos, servicios ni adaptadores.
 
@@ -68,7 +68,7 @@ No exporta modelos internos, repos, servicios ni adaptadores.
 | Prompt | `mcp/{{accion}}-{{agregado}}.prompt.ts` | `{{modulo}}_{{accion}}` | `{{modulo}}:read` |
 
 - Las primitives llaman al API client con el token; no importan repos ni DB.
-- Se exportan en `mcp/index.ts` como `{{modulo}}Mcp` y se re-exportan en el `index.ts` del módulo.
+- Se listan en `{{modulo}}.mcp.ts` como `{{modulo}}Mcp`; lo importa `src/mcp.ts`. El `index.ts` no las exporta.
 
 ## Tablas propias
 
@@ -96,10 +96,10 @@ Cada regla tiene test en `services/*.service.test.ts` o en el comando correspond
 
 ## Errores públicos
 
-| Código | Cuándo | HTTP |
+| Código | `kind` | Cuándo |
 | --- | --- | --- |
-| `{{POST_NOT_FOUND}}` | {{el id no existe}} | 404 |
-| `{{POST_ALREADY_PUBLISHED}}` | {{se intenta publicar dos veces}} | 409 |
+| `{{POST_NOT_FOUND}}` | `not_found` | {{el id no existe o es de otra organización}} |
+| `{{POST_ALREADY_PUBLISHED}}` | `conflict` | {{se intenta publicar dos veces}} |
 
 ## Tests
 

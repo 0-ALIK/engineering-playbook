@@ -34,6 +34,7 @@ There is no need to read the whole playbook or the rest of the module.
 ├── {{aggregate}}.read-repo.ts
 ├── {{aggregate}}.errors.ts
 ├── {{aggregate}}.controller.ts
+├── {{module}}.mcp.ts           # MCP registry (optional)
 └── index.ts      # public contract
 ```
 
@@ -47,7 +48,6 @@ Exports only:
 - DTOs of those use cases: {{...}}
 - Published events: {{...}}
 - Listener registration (`registerListeners(bus)`), only if the module reacts to events.
-- `mcp` with tools, resources and prompts, only if the module exposes them.
 
 It does not export internal models, repos, services or adapters.
 
@@ -68,7 +68,7 @@ It does not export internal models, repos, services or adapters.
 | Prompt | `mcp/{{action}}-{{aggregate}}.prompt.ts` | `{{module}}_{{action}}` | `{{module}}:read` |
 
 - Primitives call the API client with the token; they import no repos or DB.
-- They are exported in `mcp/index.ts` as `{{module}}Mcp` and re-exported in the module's `index.ts`.
+- They are listed in `{{module}}.mcp.ts` as `{{module}}Mcp`; `src/mcp.ts` imports it. The `index.ts` does not export them.
 
 ## Own tables
 
@@ -96,10 +96,10 @@ Every rule has a test in `services/*.service.test.ts` or in the corresponding co
 
 ## Public errors
 
-| Code | When | HTTP |
+| Code | `kind` | When |
 | --- | --- | --- |
-| `{{POST_NOT_FOUND}}` | {{the id does not exist}} | 404 |
-| `{{POST_ALREADY_PUBLISHED}}` | {{publishing is attempted twice}} | 409 |
+| `{{POST_NOT_FOUND}}` | `not_found` | {{the id does not exist or belongs to another organization}} |
+| `{{POST_ALREADY_PUBLISHED}}` | `conflict` | {{publishing is attempted twice}} |
 
 ## Tests
 

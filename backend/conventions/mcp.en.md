@@ -16,7 +16,8 @@ Agent ──Bearer──► MCP Server ──same Bearer──► Main API
 ```
 
 - MCP lives in the same repo, as a separate entry point: `src/mcp.ts`.
-- It does not import the modules' domain layer (`commands`, `queries`, `repo`): only their MCP contracts (`*Mcp`).
+- It does not import the modules' domain layer (`commands`, `queries`, `repo`): only each module's
+  `<module>.mcp.ts` registry.
 - It does not access the database. It uses `platform/http/api-client`.
 - Every handler forwards the client's token. There is no MCP service account.
 - The API is the only decision and enforcement point (PDP/PEP).
@@ -30,9 +31,12 @@ src/
 ├── modules/<module>/mcp/
 │   ├── list-<aggregate>.tool.ts
 │   ├── <aggregate>.resource.ts
-│   ├── summarize-<aggregate>.prompt.ts
-│   └── index.ts
+│   └── summarize-<aggregate>.prompt.ts
+├── modules/<module>/<module>.mcp.ts
 ├── platform/mcp/
+│   ├── define-tool.ts
+│   ├── define-resource.ts
+│   ├── define-prompt.ts
 │   ├── server.ts
 │   ├── registry.ts
 │   ├── transport.ts
@@ -44,11 +48,12 @@ src/
 └── mcp.ts
 ```
 
-- `modules/<m>/mcp/` is optional: it exists only if the module exposes primitives.
+- `modules/<m>/mcp/` and `<module>.mcp.ts` are optional: they exist only if the module exposes primitives.
 - `platform/mcp/` does not know domains and does not import `modules/`.
 - `src/mcp.ts` composes and starts; it contains no logic.
 - One tool, resource or prompt per file, with a role suffix.
-- In Go there is no `modules/<m>/mcp/`: the module is a package and primitives are `<action>_mcp_tool.go`, `<aggregate>_mcp_resource.go` and `<action>_mcp_prompt.go` files in that package. See `ports/go.md`.
+- If the language organizes the module differently (one package per module), the stack's port defines
+  where the primitives and the registry live.
 
 ## 3. Authentication
 
@@ -103,7 +108,7 @@ export const listProjectsTool = defineTool({
   name: 'projects_list',
   title: 'List projects',
   description:
-    'Lists projects with cursor pagination. Use it to find a project id before calling projects_get. ' +
+    'Lists projects with page/limit pagination. Use it to find a project id before calling projects_get. ' +
     'Read-only. Returns id, name, status and updatedAt.',
   input: listProjectsSchema,
   requiredScopes: ['projects:read'],
@@ -154,7 +159,12 @@ modules/projects/mcp/summarize-project.prompt.ts
 ## 7. Registration
 
 ```ts
-// modules/projects/mcp/index.ts
+// modules/projects/projects.mcp.ts
+import { listProjectsTool } from './mcp/list-projects.tool';
+import { getProjectTool } from './mcp/get-project.tool';
+import { projectResource } from './mcp/project.resource';
+import { summarizeProjectPrompt } from './mcp/summarize-project.prompt';
+
 export const projectsMcp = {
   tools: [listProjectsTool, getProjectTool],
   resources: [projectResource],
@@ -162,7 +172,8 @@ export const projectsMcp = {
 };
 ```
 
-- The module's `index.ts` re-exports `projectsMcp`.
+- `src/mcp.ts` imports `@modules/projects/projects.mcp`: it is the only exception to importing through
+  `index.ts`. The module's `index.ts` does **not** re-export `projectsMcp`, because it would drag in commands and DB.
 - `platform/mcp/registry.ts` validates unique names and registers all three collections.
 - `src/mcp.ts` composes the modules and starts the transport.
 - A tool is not registered twice, nor with the same name in different modules.
@@ -172,7 +183,7 @@ export const projectsMcp = {
 MCP feeds an LLM: output is context and is paid in tokens.
 
 - Summary by default; explicit `detail: 'full'`.
-- Lists with cursor pagination (`nextCursor`), default 20 and maximum 100.
+- Lists paginated with the API's `page`/`limit` (`http-contract.en.md` §3): default 20, maximum 100.
 - ISO 8601 dates, stable IDs, closed enums.
 - No internal fields, binaries, HTML or decorative Markdown.
 - Long texts truncated with `truncated: true`.

@@ -26,6 +26,7 @@ export function toPostResponse(post: Post): PostResponseDto {
 
 - Forbidden: responding with database rows, ORM entities, domain models or a spread
   (`{ ...row }`). A new column does not appear in the API without changing the DTO.
+- A read-repo may return the DTO directly if the projection lists every column; never `select *`.
 - Never exposed: hashes, tokens, secrets, keys of other systems, or internal audit or soft-delete
   fields.
 - Every mapper has a test that pins the response keys. If a new key appears, the test fails.
@@ -78,7 +79,8 @@ A 409 means the client's copy is stale: another user changed the resource or its
 allows the operation.
 
 - Every write on a resource with a `version` sends the `version` the client has.
-- The 409 includes the current resource in `error.current`, with the resource's same output DTO.
+- If the use case already loaded the resource, the 409 includes it in `error.current` with the
+  resource's same output DTO.
 - If the resource no longer exists, the response is 404, not 409.
 - The client replaces its copy with `current` and informs the user. If `current` is missing, it
   reloads only that resource.

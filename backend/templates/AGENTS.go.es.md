@@ -12,7 +12,7 @@ Este archivo es la fuente de verdad para agentes. Si algo no está acá, se dedu
 - Base de datos: {{PostgreSQL 16}} + `pgx/v5`
 - Logs: `log/slog`
 - IDs: `github.com/google/uuid`
-- MCP: `github.com/mark3labs/mcp-go`, encapsulado en `platform/mcp`
+- (MCP) MCP: `github.com/mark3labs/mcp-go`, encapsulado en `platform/mcp`
 - Tests: `testing` + `net/http/httptest`
 - Port del playbook: `docs/playbook/ports/go.md`
 
@@ -20,7 +20,7 @@ Este archivo es la fuente de verdad para agentes. Si algo no está acá, se dedu
 
 ```bash
 go run ./cmd/server          # API HTTP
-go run ./cmd/mcp             # MCP (stdio)
+go run ./cmd/mcp             # (MCP) MCP (stdio)
 go test ./...                # unitarios
 go test -race ./...          # con detector de carreras
 go vet ./...                 # análisis estático
@@ -28,14 +28,14 @@ gofmt -w .                   # formato
 go build ./...               # build
 ```
 
-No inventar comandos nuevos sin agregarlos acá.
+No inventar comandos nuevos sin agregarlos acá. Si el proyecto no expone MCP, borrar todo lo marcado `(MCP)`.
 
 ## Estructura
 
 ```text
 cmd/
 ├── server/main.go           # composición raíz + HTTP
-└── mcp/main.go              # MCP proxy
+└── mcp/main.go              # (MCP) MCP proxy
 internal/
 ├── <modulo>/                # un package por dominio, archivos planos
 └── platform/                # packages de infraestructura (DB, eventos, config, HTTP, MCP)
@@ -59,8 +59,8 @@ Módulos actuales:
 8. Los modelos son structs sin métodos de negocio ni tags de transporte.
 9. Todo input externo se valida en el borde con `Validate()`.
 10. SQL solo en repositorios; nada de SQL en handlers o comandos.
-11. El MCP es un proxy: reenvía el bearer al API y no importa el dominio ni la DB.
-12. En stdio, stdout es el protocolo; los logs van a stderr.
+11. (MCP) El MCP es un proxy: reenvía el bearer al API, no construye repos ni abre la DB.
+12. (MCP) En stdio, stdout es el protocolo; los logs van a stderr.
 13. Un archivo nuevo usa `snake_case` y el sufijo de rol.
 
 Detalle y fundamentos: `docs/playbook/conventions/architecture.md`.
@@ -83,9 +83,9 @@ Si el proyecto no vendoriza el playbook, quitar esta línea y el mapa de context
 | Reaccionar a un evento | `internal/<m>/<reaccion>_listener.go` |
 | Tipos del dominio | `internal/<m>/<agregado>_models.go` |
 | Errores del módulo | `internal/<m>/<agregado>_errors.go` |
-| Tool MCP | `internal/<m>/<accion>_mcp_tool.go` |
-| Resource MCP | `internal/<m>/<agregado>_mcp_resource.go` |
-| Prompt MCP | `internal/<m>/<accion>_mcp_prompt.go` |
+| (MCP) Tool MCP | `internal/<m>/<accion>_mcp_tool.go` |
+| (MCP) Resource MCP | `internal/<m>/<agregado>_mcp_resource.go` |
+| (MCP) Prompt MCP | `internal/<m>/<accion>_mcp_prompt.go` |
 | DB, eventos, config, HTTP, MCP | `internal/platform/<area>/` |
 
 Si no encaja en ninguna fila, **preguntar antes de crear un package nuevo**.
@@ -96,13 +96,17 @@ No leer el playbook completo. Para cada tarea, abrir solo lo indicado:
 
 | Tarea | Leer |
 | --- | --- |
-| Crear un módulo | `docs/playbook/conventions/architecture.md` §4–5 |
+| Crear un módulo | `docs/playbook/ports/go.md` §2–3 |
 | Agregar un comando o query | `docs/playbook/ports/go.md` §7 |
 | Handler HTTP, errores o validación | `docs/playbook/ports/go.md` §6, §8, §10 |
 | Persistencia o transacción | `docs/playbook/ports/go.md` §9 |
 | Eventos o listeners | `docs/playbook/ports/go.md` §11 |
-| MCP | `docs/playbook/conventions/mcp.md` + `go.md` §13 |
+| Autorización: scopes, organización, ownership | `docs/playbook/conventions/architecture.md` §11 |
+| Respuesta, errores o paginación de un endpoint | `docs/playbook/conventions/http-contract.md` |
+| (MCP) MCP | `docs/playbook/conventions/mcp.md` + `go.md` §13 |
 | Tests | `docs/playbook/ports/go.md` §14 |
+| Decisión fuera del default | `docs/playbook/conventions/adr.md` |
+| Antes de un PR | `docs/playbook/conventions/delivery.md` §7 |
 | Dudas de forma | `docs/playbook/examples/module-posts-go.md` |
 
 Regla: del playbook se abre solo lo que indica esta tabla. Si la tarea no está en la tabla
@@ -134,7 +138,7 @@ Si el cambio toca más de un módulo, `internal/platform` o el contrato de un pa
 - Importar subpaquetes internos de otro módulo.
 - Crear packages por capa dentro de un módulo.
 - Poner reglas de negocio en handlers o repos.
-- Usar una service account en el MCP o exponer CRUD genérico.
+- (MCP) Usar una service account en el MCP o exponer CRUD genérico.
 - Agregar dependencias sin justificar en el PR.
 - `panic`, `init()` con lógica o variables globales mutables.
 - `shared/`, `helpers/` o packages `utils`.
@@ -142,12 +146,12 @@ Si el cambio toca más de un módulo, `internal/platform` o el contrato de un pa
 
 ## Checklist de cierre
 
-- [ ] Cambio contenido en un módulo/package (o excepción justificada).
+La definición de terminado está en `docs/playbook/conventions/delivery.md` §7. Además, en Go:
+
 - [ ] El módulo sigue siendo un solo package, sin subdirectorios por capa.
 - [ ] `context.Context` primero donde corresponde.
 - [ ] Errores envueltos y mapeados con `errors.As`.
 - [ ] Sin imports a subpaquetes de otros módulos.
 - [ ] SQL parametrizado y transacción si hay más de una escritura.
-- [ ] Tests en el nivel adecuado.
+- [ ] Cada ruta declara sus scopes y el actor sale de `security.ActorFrom`.
 - [ ] `gofmt`, `go vet` y `go test -race ./...` limpios.
-- [ ] `AGENTS.md` del módulo actualizado si cambió una regla.

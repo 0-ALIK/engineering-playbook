@@ -81,6 +81,7 @@ modules/posts/
 ├── post.errors.ts
 ├── post.controller.ts               # @Controller('posts')
 ├── posts.module.ts                  # @Module()
+├── posts.mcp.ts                     # registro MCP (opcional)
 ├── index.ts                         # contrato público
 └── AGENTS.md
 ```
@@ -101,8 +102,9 @@ import type { CreatePostDto } from '../dtos/create-post.dto';
 import { toPostResponse, type PostResponseDto } from '../dtos/post-response.dto';
 import { PostRepo } from '../post.repo';
 import { PostCreatedEvent } from '../post.events';
-import { EventBus } from '../../../platform/events/event-bus';
-import { newId } from '../../../platform/configuration/ids';
+import { EventBus } from '@platform/events/event-bus';
+import { newId } from '@platform/configuration/ids';
+import type { Actor } from '@platform/security/actor';
 
 @Injectable()
 export class CreatePostCommand {
@@ -111,10 +113,11 @@ export class CreatePostCommand {
     private readonly bus: EventBus,
   ) {}
 
-  async execute(input: CreatePostDto): Promise<PostResponseDto> {
+  async execute(input: CreatePostDto, actor: Actor): Promise<PostResponseDto> {
     const post = {
       id: newId(),
-      authorId: input.authorId,
+      organizationId: actor.organizationId,
+      authorId: actor.userId,
       title: input.title,
       status: 'draft' as const,
       createdAt: new Date(),
@@ -139,6 +142,8 @@ export class CreatePostCommand {
 ```ts
 // post.controller.ts
 import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import type { Actor } from '@platform/security/actor';
+import { CurrentActor, RequireScopes } from '@platform/security/decorators';
 import { CreatePostCommand } from './commands/create-post.command';
 import { GetPostQuery } from './queries/get-post.query';
 import { CreatePostDto } from './dtos/create-post.dto';
@@ -152,13 +157,15 @@ export class PostController {
 
   @Post()
   @HttpCode(201)
-  create(@Body() input: CreatePostDto) {
-    return this.createPost.execute(input);
+  @RequireScopes('posts:write')
+  create(@Body() input: CreatePostDto, @CurrentActor() actor: Actor) {
+    return this.createPost.execute(input, actor);
   }
 
   @Get(':id')
-  get(@Param('id') id: string) {
-    return this.getPost.execute(id);
+  @RequireScopes('posts:read')
+  get(@Param('id') id: string, @CurrentActor() actor: Actor) {
+    return this.getPost.execute(id, actor);
   }
 }
 ```
@@ -167,6 +174,8 @@ export class PostController {
   para validar. Con `import type`, la validación no corre y el campo llega sin verificar.
 - El controller valida y pasa **la misma instancia** al comando. No la reconstruye.
 - Sin `try/catch`: el filtro global traduce `AppError` y los errores de validación.
+- `@RequireScopes` y `@CurrentActor` vienen de `platform/security`: el guard global valida token y
+  scopes, y arma el `Actor`. El actor nunca sale del body.
 - Sin `@Res()` salvo streaming o descarga de archivo.
 - Sin lógica: el controller solo delega.
 
@@ -176,12 +185,9 @@ Los DTOs de entrada son clases con decoradores. La validación es global y decla
 
 ```ts
 // dtos/create-post.dto.ts
-import { IsString, IsUUID, Length } from 'class-validator';
+import { IsString, Length } from 'class-validator';
 
 export class CreatePostDto {
-  @IsUUID()
-  authorId!: string;
-
   @IsString()
   @Length(1, 200)
   title!: string;
@@ -220,9 +226,10 @@ export class PublishPostDto {
 app.useGlobalPipes(
   new ValidationPipe({
     whitelist: true,             // descarta campos no declarados
-    forbidNonWhitelisted: true,  // 400 si el cliente manda campos de más
+    forbidNonWhitelisted: true,  // 422 si el cliente manda campos de más
     transform: true,
     transformOptions: { enableImplicitConversion: false },
+    exceptionFactory: toValidationFailedError,
   }),
 );
 ```
@@ -268,42 +275,36 @@ El mapper explícito evita serializar columnas nuevas por accidente.
 ## 6. Errores
 
 - `AppError` no extiende `HttpException`: el dominio no conoce HTTP.
-- `ValidationPipe` lanza `BadRequestException` con `message: string[]`. El filtro normaliza
-  ambas fuentes a un mismo sobre `{ code, message, details? }`.
+- El `exceptionFactory` del `ValidationPipe` convierte los errores de `class-validator` en
+  `ValidationFailedError` (`kind: 'invalid'`, `details: [{ field, code }]`). El filtro maneja un solo
+  tipo y responde el sobre de `http-contract.md` §4; `statusByKind` vive en `platform/errors`.
 
 ```ts
 // platform/http/all-exceptions.filter.ts
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   catch(error: unknown, host: ArgumentsHost) {
-    const res = host.switchToHttp().getResponse();
+    const http = host.switchToHttp();
+    const res = http.getResponse();
+    const requestId = http.getRequest().id;
 
     if (error instanceof AppError) {
-      return res.status(error.status ?? 400).json({
-        code: error.code,
-        message: error.message,
-      });
-    }
-
-    if (error instanceof BadRequestException) {
-      const body = error.getResponse() as { message?: string | string[] };
-      return res.status(400).json({
-        code: 'VALIDATION_ERROR',
-        message: 'Solicitud inválida',
-        details: body.message,
+      return res.status(statusByKind[error.kind]).json({
+        error: { code: error.code, message: error.message, requestId, details: error.details },
       });
     }
 
     // loguear con requestId y responder 500 genérico
-    return res.status(500).json({ code: 'INTERNAL_ERROR', message: 'Error inesperado' });
+    return res.status(500).json({
+      error: { code: 'INTERNAL_ERROR', message: 'Error inesperado', requestId },
+    });
   }
 }
 ```
 
 - Los errores del módulo viven en `<agregado>.errors.ts` y extienden `AppError`.
 - No se lanzan `HttpException` desde comandos, servicios, repos ni adaptadores.
-- Los mensajes de validación de `class-validator` se devuelven como `details`; no se filtran
-  como error 500.
+- Los errores de validación salen como 422 con `details` por campo; nunca como 500.
 
 ## 7. Repositorios y drizzle
 
@@ -315,6 +316,7 @@ import { integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 export const postsTable = pgTable('posts', {
   id: uuid('id').primaryKey(),
+  organizationId: uuid('organization_id').notNull(),
   authorId: uuid('author_id').notNull(),
   title: text('title').notNull(),
   status: text('status', { enum: ['draft', 'published'] }).notNull(),
@@ -333,9 +335,9 @@ export type PostRow = typeof postsTable.$inferSelect;
 
 ```ts
 // post.repo.ts
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { Injectable } from '@nestjs/common';
-import { Database } from '../../platform/database/database';
+import { Database } from '@platform/database/database';
 import { postsTable, type PostRow } from './post.table';
 import type { Post } from './post.models';
 
@@ -343,11 +345,11 @@ import type { Post } from './post.models';
 export class PostRepo {
   constructor(private readonly db: Database) {}
 
-  async findById(id: string): Promise<Post | null> {
+  async findById(id: string, organizationId: string): Promise<Post | null> {
     const [row] = await this.db.client
       .select()
       .from(postsTable)
-      .where(eq(postsTable.id, id))
+      .where(and(eq(postsTable.id, id), eq(postsTable.organizationId, organizationId)))
       .limit(1);
 
     return row ? toPost(row) : null;
@@ -365,6 +367,7 @@ export class PostRepo {
 function toPost(row: PostRow): Post {
   return {
     id: row.id,
+    organizationId: row.organizationId,
     authorId: row.authorId,
     title: row.title,
     status: row.status,
@@ -387,9 +390,9 @@ const rows = await this.db.client
     status: postsTable.status,
   })
   .from(postsTable)
-  .where(ilike(postsTable.title, `%${term}%`))
+  .where(and(eq(postsTable.organizationId, organizationId), ilike(postsTable.title, `%${term}%`)))
   .limit(limit)
-  .offset(offset);
+  .offset((page - 1) * limit);
 ```
 
 - Transacciones: `this.db.transaction(async (tx) => …)`. Los métodos del repo que participan
@@ -411,7 +414,7 @@ const rows = await this.db.client
 
 ```ts
 // post.events.ts
-import { defineEvent } from '../../platform/events/define-event';
+import { defineEvent } from '@platform/events/define-event';
 
 export interface PostCreatedPayload {
   postId: string;
@@ -531,7 +534,7 @@ export {
 | `platform/http` | `ValidationPipe`, filtro global, health checks |
 | `platform/mcp` | SDK oficial, `McpService`, registry y transportes |
 | `platform/observability` | `Logger` de Nest envuelto; ningún módulo importa `Logger` directo |
-| `platform/security` | Guards globales; autorización de negocio en comandos/servicios |
+| `platform/security` | Guard global (token y `@RequireScopes`) y `@CurrentActor`; ownership en comandos/servicios |
 | `platform/validation` | Decoradores de `class-validator` reutilizables |
 | `src/app.module.ts` | Composición: importa módulos de dominio y de plataforma |
 
@@ -567,8 +570,9 @@ export const config = Object.freeze({
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { AllExceptionsFilter } from './platform/http/all-exceptions.filter';
-import { config } from './platform/configuration/config';
+import { AllExceptionsFilter } from '@platform/http/all-exceptions.filter';
+import { toValidationFailedError } from '@platform/validation/validation-failed.error';
+import { config } from '@platform/configuration/config';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -579,6 +583,7 @@ async function bootstrap() {
       forbidNonWhitelisted: true,
       transform: true,
       transformOptions: { enableImplicitConversion: false },
+      exceptionFactory: toValidationFailedError,
     }),
   );
   app.useGlobalFilters(new AllExceptionsFilter());
@@ -601,9 +606,10 @@ async function bootstrap() {
 const repo = new FakePostRepo();
 const bus = new FakeEventBus();
 const command = new CreatePostCommand(repo, bus);
-const input = plainToInstance(CreatePostDto, { authorId: 'u_1', title: 'Hola' });
+const actor = anActor({ userId: 'u_1' });
+const input = plainToInstance(CreatePostDto, { title: 'Hola' });
 
-await command.execute(input);
+await command.execute(input, actor);
 ```
 
 - `plainToInstance` replica lo que hace el `ValidationPipe`; el comando no valida, pero el test
@@ -617,7 +623,7 @@ await command.execute(input);
 ## 12. MCP
 
 El MCP es un entry point separado y un proxy: no importa módulos de dominio ni toca la DB.
-El SDK oficial se encapsula en `platform/mcp`; los módulos solo exportan primitives.
+El SDK oficial se encapsula en `platform/mcp`; cada módulo lista sus primitives en `<modulo>.mcp.ts`.
 
 ```ts
 // platform/mcp/mcp.service.ts
@@ -645,17 +651,24 @@ export class McpService {
 
 ```ts
 // src/mcp.ts
-const app = await NestFactory.createApplicationContext(AppModule);
+import { NestFactory } from '@nestjs/core';
+import { McpModule } from '@platform/mcp/mcp.module';
+import { McpService } from '@platform/mcp/mcp.service';
+import { postsMcp } from '@modules/posts/posts.mcp';
+
+const app = await NestFactory.createApplicationContext(McpModule);
 const mcp = app.get(McpService);
 mcp.register(postsMcp);
 await mcp.startStdio();
 ```
 
 - `McpModule` provee `McpService` y el `ApiClient`; no importa módulos de dominio.
-- `src/mcp.ts` es la composición: importa los contratos `*Mcp` y los registra.
+- `src/mcp.ts` levanta solo `McpModule`, nunca `AppModule`: el proceso MCP no instancia repos ni la
+  conexión a la base.
+- `src/mcp.ts` es la composición: importa cada `<modulo>.mcp.ts` y lo registra.
 - Para HTTP, `StreamableHTTPServerTransport` en un controller `/mcp`; el bearer se lee del header y se pasa al contexto de la tool.
-- No uses wrappers comunitarios de Nest para MCP; el SDK oficial vive en `platform/mcp`.
-- Configurá el `Logger` de Nest a stderr: en stdio, stdout es el protocolo.
+- No se usan wrappers comunitarios de Nest para MCP; el SDK oficial vive en `platform/mcp`.
+- El `Logger` de Nest se configura a stderr: en stdio, stdout es el protocolo.
 - Las tools usan `ctx.api` con `ctx.token`; no inyectan repos ni `@InjectRepository`.
 
 ## 13. Checklist para una feature nueva
@@ -672,5 +685,6 @@ await mcp.startStdio();
 - [ ] `exports` y `index.ts` con lo mínimo.
 - [ ] Sin `@nestjs/cqrs`, `@Global()` ni `forwardRef`.
 - [ ] Test unitario del caso de uso sin levantar el contenedor.
-- [ ] Si se expone por MCP, la tool reenvía el bearer y no importa repos.
+- [ ] Endpoints con `@RequireScopes`; el actor sale de `@CurrentActor`, nunca del body.
+- [ ] Si se expone por MCP, la tool reenvía el bearer, no importa repos y se registra en `<modulo>.mcp.ts`.
 - [ ] `AGENTS.md` del módulo actualizado.

@@ -128,6 +128,7 @@ modules/posts/
 ├── post.read-repo.ts
 ├── post.errors.ts          # all errors of the aggregate
 ├── post.controller.ts      # handlers + module route registration
+├── posts.mcp.ts            # MCP registry: the only thing src/mcp.ts imports
 ├── index.ts                # public contract: single external entry point
 └── AGENTS.md               # module-specific rules
 ```
@@ -154,6 +155,7 @@ modules/posts/
 | An MCP tool | `*.tool.ts` |
 | An MCP resource | `*.resource.ts` |
 | An MCP prompt | `*.prompt.ts` |
+| A module's MCP registry | `*.mcp.ts` |
 | Domain types | `*.models.ts` |
 | Aggregate tables (ORM) | `*.table.ts` |
 | Module errors | `*.errors.ts` |
@@ -178,6 +180,7 @@ modules/posts/
 | MCP tools | `mcp/<action>-<aggregate>.tool.ts` | Expose a use case over MCP; forward the credential to the API | Contain rules, import repos or decide permissions |
 | MCP resources | `mcp/<aggregate>.resource.ts` | Read-only representation of an entity or document | Write state, read the DB or expose files |
 | MCP prompts | `mcp/<action>-<aggregate>.prompt.ts` | Reusable instruction for the agent | Execute tools, contain secrets or rules |
+| MCP registry | `<module>.mcp.ts` | List the module's tools, resources and prompts | Import commands, queries, repos or DB |
 | Contract | `index.ts` | Module public surface | Export models or internals for convenience |
 
 ## 6. Passive models
@@ -225,7 +228,9 @@ export async function searchPosts(input: SearchPostsDto): Promise<Page<PostRespo
 - They access repos, services and adapters of **their own module** by direct import.
 - Explicit dependencies (passing repos/services as parameters) **only** if there is more than one implementation
   or the test requires it. It is not done by convention.
-- Commands do not call each other. If two commands share logic, that logic goes to `services/`.
+- A command does not call another command of the same module. If they share logic, that logic goes to `services/`.
+- A public use case of another module is invoked through its `index.ts` (see §14).
+- If the use case depends on who acts, it receives `actor: Actor` as the second parameter (see §11).
 - Queries do not go through business services: `controller → query → read-repo`.
 
 ## 8. Services
@@ -297,6 +302,19 @@ Agent ──Bearer──► MCP ──Bearer──► API ──► Command/Quer
 - MCP does not execute logic: it forwards the credential and translates the result.
 - Authorization (identity, scopes, organization, ownership) is resolved by the API.
 
+### Authorization in the API
+
+| What is validated | Where | Result on failure |
+| --- | --- | --- |
+| Valid token (identity) | `platform/security` middleware, global | 401 |
+| Scopes | The controller declares `requireScopes('posts:write')` per route; `platform/security` enforces it | 403 |
+| Organization | The repo filters every query by `actor.organizationId` | 404: a foreign resource does not exist |
+| Ownership with a business rule (only the author publishes) | Command or service | `forbidden` error → 403 |
+
+- `platform/security` builds the `Actor` (`userId`, `organizationId`, `scopes`) from the token. It
+  never comes from the body, the query string or a custom header.
+- Use cases that depend on who acts receive the `actor`; those that do not, do not receive it.
+
 ## 12. Events and listeners
 
 - The event is defined in the module that produces it: `<aggregate>.events.ts`.
@@ -344,8 +362,10 @@ export type { CreatePostDto } from './dtos/create-post.dto';
 export { PostCreatedEvent, type PostCreatedPayload } from './post.events';
 ```
 
-- Another module imports **only** from `modules/<module>` (its `index.ts`).
-- Forbidden: `modules/posts/post.repo`, `modules/posts/commands/…`, deep paths between modules.
+- Another module imports **only** from `@modules/<module>` (its `index.ts`).
+- Forbidden: `@modules/posts/post.repo`, `@modules/posts/commands/…`, deep paths between modules.
+- Single exception: `src/mcp.ts` imports `@modules/<module>/<module>.mcp.ts`, so the MCP process
+  does not load commands, repos or DB.
 - The contract exports the minimum: public commands/queries, DTOs and events. Never internal models or repos.
 - If a module needs to read data from another, there are two valid exits: consume an event or use a public query.
   The other module's repo is not imported.

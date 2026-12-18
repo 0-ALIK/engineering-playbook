@@ -19,7 +19,7 @@ Go prioritizes simplicity, the standard library and explicit composition.
 | Topic | In Go |
 | --- | --- |
 | Module | One package per module: `internal/<module>` |
-| Commands and queries | Functions in that package, with explicit dependencies |
+| Commands and queries | Functions in that package, with explicit dependencies through interfaces (see §5) |
 | Composition | `cmd/<app>/main.go`; no container |
 | DTOs | Structs with manual `Validate()` |
 | Domain errors | Types that implement `error` |
@@ -81,6 +81,7 @@ internal/
     ├── security/
     ├── observability/
     ├── httpclient/              # API client for the MCP proxy
+    ├── errors/                  # AppError and Kind
     ├── httperrors/
     ├── ids/
     └── mcp/                     # SDK wrapper
@@ -135,11 +136,12 @@ const (
 )
 
 type Post struct {
-    ID        string
-    AuthorID  string
-    Title     string
-    Status    PostStatus
-    CreatedAt time.Time
+    ID             string
+    OrganizationID string
+    AuthorID       string
+    Title          string
+    Status         PostStatus
+    CreatedAt      time.Time
 }
 
 type PostPhoto struct {
@@ -165,7 +167,7 @@ type PostWriter interface {
 }
 
 type PostReader interface {
-    FindByID(ctx context.Context, id string) (*Post, error)
+    FindByID(ctx context.Context, id, organizationID string) (*Post, error)
 }
 
 type EventPublisher interface {
@@ -175,7 +177,13 @@ type EventPublisher interface {
 
 - Small interfaces, in the same package, close to the consumer.
 - `PostRepository` implements `PostWriter`; `PostReadRepository` implements `PostReader`.
-- The module does not import other modules; only `platform/` for side effects.
+- Why there are interfaces even with a single implementation: `architecture.md` §7 allows explicit
+  dependencies when the test requires it, and in Go it always does. A test cannot replace an import
+  (there is no equivalent to `vi.mock`), so the command receives its dependencies as parameters and
+  the type of that parameter is a small interface defined by its consumer. It is not a preventive
+  abstraction: it is the only way to use an in-memory double.
+- Another module is consumed through the package's exported API (public use case constructors, DTOs
+  and events); never through its repos.
 
 ## 6. DTOs and validation
 
@@ -190,15 +198,11 @@ import (
 )
 
 type CreatePostInput struct {
-    AuthorID string `json:"author_id"`
-    Title    string `json:"title"`
+    Title string `json:"title"`
 }
 
 func (i CreatePostInput) Validate() error {
     var problems []string
-    if strings.TrimSpace(i.AuthorID) == "" {
-        problems = append(problems, "author_id is required")
-    }
     if strings.TrimSpace(i.Title) == "" {
         problems = append(problems, "title is required")
     }
@@ -213,10 +217,10 @@ func (i CreatePostInput) Validate() error {
 
 type PostResponse struct {
     ID        string `json:"id"`
-    AuthorID  string `json:"author_id"`
+    AuthorID  string `json:"authorId"`
     Title     string `json:"title"`
     Status    string `json:"status"`
-    CreatedAt string `json:"created_at"`
+    CreatedAt string `json:"createdAt"`
 }
 
 func toPostResponse(post Post) PostResponse {
@@ -246,6 +250,7 @@ import (
     "time"
 
     "app/internal/platform/ids"
+    "app/internal/platform/security"
 )
 
 type CreatePostDeps struct {
@@ -253,16 +258,17 @@ type CreatePostDeps struct {
     Bus  EventPublisher
 }
 
-type CreatePostFunc func(ctx context.Context, input CreatePostInput) (PostResponse, error)
+type CreatePostFunc func(ctx context.Context, input CreatePostInput, actor security.Actor) (PostResponse, error)
 
 func NewCreatePost(deps CreatePostDeps) CreatePostFunc {
-    return func(ctx context.Context, input CreatePostInput) (PostResponse, error) {
+    return func(ctx context.Context, input CreatePostInput, actor security.Actor) (PostResponse, error) {
         post := Post{
-            ID:        ids.New(),
-            AuthorID:  input.AuthorID,
-            Title:     input.Title,
-            Status:    StatusDraft,
-            CreatedAt: time.Now().UTC(),
+            ID:             ids.New(),
+            OrganizationID: actor.OrganizationID,
+            AuthorID:       actor.UserID,
+            Title:          input.Title,
+            Status:         StatusDraft,
+            CreatedAt:      time.Now().UTC(),
         }
 
         if err := deps.Repo.Insert(ctx, post); err != nil {
@@ -286,19 +292,24 @@ package posts
 import (
     "context"
     "fmt"
+
+    "app/internal/platform/security"
 )
 
 type GetPostDeps struct {
     ReadRepo PostReader
 }
 
-type GetPostFunc func(ctx context.Context, id string) (PostResponse, error)
+type GetPostFunc func(ctx context.Context, id string, actor security.Actor) (PostResponse, error)
 
 func NewGetPost(deps GetPostDeps) GetPostFunc {
-    return func(ctx context.Context, id string) (PostResponse, error) {
-        post, err := deps.ReadRepo.FindByID(ctx, id)
+    return func(ctx context.Context, id string, actor security.Actor) (PostResponse, error) {
+        post, err := deps.ReadRepo.FindByID(ctx, id, actor.OrganizationID)
         if err != nil {
             return PostResponse{}, fmt.Errorf("get post %s: %w", id, err)
+        }
+        if post == nil {
+            return PostResponse{}, PostNotFound(id) // otra organización = no existe
         }
         return toPostResponse(*post), nil
     }
@@ -321,6 +332,7 @@ import (
     "net/http"
 
     "app/internal/platform/httperrors"
+    "app/internal/platform/security"
 )
 
 type PostHandler struct {
@@ -333,8 +345,8 @@ func NewPostHandler(createPost CreatePostFunc, getPost GetPostFunc) *PostHandler
 }
 
 func (h *PostHandler) RegisterRoutes(mux *http.ServeMux) {
-    mux.HandleFunc("POST /posts", h.create)
-    mux.HandleFunc("GET /posts/{id}", h.get)
+    mux.Handle("POST /posts", security.RequireScopes("posts:write", h.create))
+    mux.Handle("GET /posts/{id}", security.RequireScopes("posts:read", h.get))
 }
 
 func (h *PostHandler) create(w http.ResponseWriter, r *http.Request) {
@@ -348,7 +360,7 @@ func (h *PostHandler) create(w http.ResponseWriter, r *http.Request) {
         return
     }
 
-    response, err := h.createPost(r.Context(), input)
+    response, err := h.createPost(r.Context(), input, security.ActorFrom(r.Context()))
     if err != nil {
         httperrors.WriteFromError(w, err)
         return
@@ -357,7 +369,7 @@ func (h *PostHandler) create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *PostHandler) get(w http.ResponseWriter, r *http.Request) {
-    response, err := h.getPost(r.Context(), r.PathValue("id"))
+    response, err := h.getPost(r.Context(), r.PathValue("id"), security.ActorFrom(r.Context()))
     if err != nil {
         httperrors.WriteFromError(w, err)
         return
@@ -400,9 +412,9 @@ func NewPostRepository(db DBTX) *PostRepository {
 
 func (r *PostRepository) Insert(ctx context.Context, post Post) error {
     _, err := r.db.Exec(ctx,
-        `INSERT INTO posts (id, author_id, title, status, created_at)
-         VALUES ($1, $2, $3, $4, $5)`,
-        post.ID, post.AuthorID, post.Title, string(post.Status), post.CreatedAt)
+        `INSERT INTO posts (id, organization_id, author_id, title, status, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        post.ID, post.OrganizationID, post.AuthorID, post.Title, string(post.Status), post.CreatedAt)
     return err
 }
 ```
@@ -418,18 +430,27 @@ func (r *PostRepository) Insert(ctx context.Context, post Post) error {
 // internal/platform/errors/app_error.go
 package apperrors
 
+type Kind string
+
+const (
+    NotFound  Kind = "not_found"
+    Conflict  Kind = "conflict"
+    Invalid   Kind = "invalid"
+    Forbidden Kind = "forbidden"
+)
+
 type AppError struct {
     Code    string
     Message string
-    Status  int
+    Kind    Kind
     Err     error
 }
 
 func (e *AppError) Error() string { return e.Message }
 func (e *AppError) Unwrap() error { return e.Err }
 
-func New(code, message string, status int) *AppError {
-    return &AppError{Code: code, Message: message, Status: status}
+func New(code, message string, kind Kind) *AppError {
+    return &AppError{Code: code, Message: message, Kind: kind}
 }
 ```
 
@@ -442,13 +463,14 @@ import apperrors "app/internal/platform/errors"
 func PostNotFound(id string) error {
     return &apperrors.AppError{
         Code:    "POST_NOT_FOUND",
-        Message: "post not found",
-        Status:  404,
+        Message: "post " + id + " not found",
+        Kind:    apperrors.NotFound,
     }
 }
 ```
 
-- The domain returns errors with `code` and `status`.
+- The domain returns errors with `code` and `kind`; `platform/httperrors` translates `kind → status`
+  and builds the body of `http-contract.md` §4. The domain does not know HTTP statuses.
 - The handler maps with `errors.As`; it never compares strings.
 - Wrapped with `%w` to preserve the chain.
 - Internal details and stack traces are not exposed.
@@ -567,8 +589,9 @@ func main() {
 
 ## 13. MCP
 
-MCP is a separate binary and a proxy: it does not import the domain or touch the DB.
-`platform/mcp` wraps the SDK; the module only registers primitives.
+MCP is a separate binary and a proxy: it does not build repos or open the DB.
+`platform/mcp` wraps the SDK; the module only registers primitives. `cmd/mcp` imports the
+module package only for its `Register*` functions: it is the Go equivalent of `<module>.mcp.ts`.
 
 ```go
 // internal/posts/list_posts_mcp_tool.go
@@ -582,7 +605,7 @@ import (
 )
 
 func RegisterListPostsTool(server *mcp.Server, api *httpclient.Client) {
-    server.Tool("posts_list", "Lists posts with cursor pagination. Read-only.",
+    server.Tool("posts_list", "Lists posts with page/limit pagination. Read-only.",
         func(ctx context.Context, args map[string]any) (any, error) {
             return api.Get(ctx, "/posts", args)
         },
@@ -621,6 +644,8 @@ package posts
 import (
     "context"
     "testing"
+
+    "app/internal/platform/security"
 )
 
 type fakeRepo struct{ inserted []Post }
@@ -643,10 +668,8 @@ func TestCreatePost(t *testing.T) {
     bus := &fakeBus{}
     createPost := NewCreatePost(CreatePostDeps{Repo: repo, Bus: bus})
 
-    response, err := createPost(context.Background(), CreatePostInput{
-        AuthorID: "550e8400-e29b-41d4-a716-446655440000",
-        Title:    "Hello",
-    })
+    actor := security.Actor{UserID: "u_1", OrganizationID: "o_1"}
+    response, err := createPost(context.Background(), CreatePostInput{Title: "Hello"}, actor)
     if err != nil {
         t.Fatalf("unexpected error: %v", err)
     }

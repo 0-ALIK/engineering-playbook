@@ -39,11 +39,12 @@ const (
 )
 
 type Post struct {
-    ID        string
-    AuthorID  string
-    Title     string
-    Status    PostStatus
-    CreatedAt time.Time
+    ID             string
+    OrganizationID string
+    AuthorID       string
+    Title          string
+    Status         PostStatus
+    CreatedAt      time.Time
 }
 ```
 
@@ -60,7 +61,7 @@ type PostWriter interface {
 }
 
 type PostReader interface {
-    FindByID(ctx context.Context, id string) (*Post, error)
+    FindByID(ctx context.Context, id, organizationID string) (*Post, error)
 }
 
 type EventPublisher interface {
@@ -81,15 +82,11 @@ import (
 )
 
 type CreatePostInput struct {
-    AuthorID string `json:"author_id"`
-    Title    string `json:"title"`
+    Title string `json:"title"`
 }
 
 func (i CreatePostInput) Validate() error {
     var problems []string
-    if strings.TrimSpace(i.AuthorID) == "" {
-        problems = append(problems, "author_id is required")
-    }
     if strings.TrimSpace(i.Title) == "" {
         problems = append(problems, "title is required")
     }
@@ -104,10 +101,10 @@ func (i CreatePostInput) Validate() error {
 
 type PostResponse struct {
     ID        string `json:"id"`
-    AuthorID  string `json:"author_id"`
+    AuthorID  string `json:"authorId"`
     Title     string `json:"title"`
     Status    string `json:"status"`
-    CreatedAt string `json:"created_at"`
+    CreatedAt string `json:"createdAt"`
 }
 
 func toPostResponse(post Post) PostResponse {
@@ -133,6 +130,7 @@ import (
     "time"
 
     "app/internal/platform/ids"
+    "app/internal/platform/security"
 )
 
 type CreatePostDeps struct {
@@ -140,16 +138,17 @@ type CreatePostDeps struct {
     Bus  EventPublisher
 }
 
-type CreatePostFunc func(ctx context.Context, input CreatePostInput) (PostResponse, error)
+type CreatePostFunc func(ctx context.Context, input CreatePostInput, actor security.Actor) (PostResponse, error)
 
 func NewCreatePost(deps CreatePostDeps) CreatePostFunc {
-    return func(ctx context.Context, input CreatePostInput) (PostResponse, error) {
+    return func(ctx context.Context, input CreatePostInput, actor security.Actor) (PostResponse, error) {
         post := Post{
-            ID:        ids.New(),
-            AuthorID:  input.AuthorID,
-            Title:     input.Title,
-            Status:    StatusDraft,
-            CreatedAt: time.Now().UTC(),
+            ID:             ids.New(),
+            OrganizationID: actor.OrganizationID,
+            AuthorID:       actor.UserID,
+            Title:          input.Title,
+            Status:         StatusDraft,
+            CreatedAt:      time.Now().UTC(),
         }
 
         if err := deps.Repo.Insert(ctx, post); err != nil {
@@ -175,19 +174,24 @@ package posts
 import (
     "context"
     "fmt"
+
+    "app/internal/platform/security"
 )
 
 type GetPostDeps struct {
     ReadRepo PostReader
 }
 
-type GetPostFunc func(ctx context.Context, id string) (PostResponse, error)
+type GetPostFunc func(ctx context.Context, id string, actor security.Actor) (PostResponse, error)
 
 func NewGetPost(deps GetPostDeps) GetPostFunc {
-    return func(ctx context.Context, id string) (PostResponse, error) {
-        post, err := deps.ReadRepo.FindByID(ctx, id)
+    return func(ctx context.Context, id string, actor security.Actor) (PostResponse, error) {
+        post, err := deps.ReadRepo.FindByID(ctx, id, actor.OrganizationID)
         if err != nil {
             return PostResponse{}, fmt.Errorf("get post %s: %w", id, err)
+        }
+        if post == nil {
+            return PostResponse{}, PostNotFound(id) // otra organización = no existe
         }
         return toPostResponse(*post), nil
     }
@@ -223,9 +227,9 @@ func NewPostRepository(db DBTX) *PostRepository {
 
 func (r *PostRepository) Insert(ctx context.Context, post Post) error {
     _, err := r.db.Exec(ctx,
-        `INSERT INTO posts (id, author_id, title, status, created_at)
-         VALUES ($1, $2, $3, $4, $5)`,
-        post.ID, post.AuthorID, post.Title, string(post.Status), post.CreatedAt)
+        `INSERT INTO posts (id, organization_id, author_id, title, status, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        post.ID, post.OrganizationID, post.AuthorID, post.Title, string(post.Status), post.CreatedAt)
     return err
 }
 ```
@@ -234,7 +238,12 @@ func (r *PostRepository) Insert(ctx context.Context, post Post) error {
 // post_read_repository.go
 package posts
 
-import "context"
+import (
+    "context"
+    "errors"
+
+    "github.com/jackc/pgx/v5"
+)
 
 type PostReadRepository struct {
     db DBTX
@@ -244,11 +253,15 @@ func NewPostReadRepository(db DBTX) *PostReadRepository {
     return &PostReadRepository{db: db}
 }
 
-func (r *PostReadRepository) FindByID(ctx context.Context, id string) (*Post, error) {
+func (r *PostReadRepository) FindByID(ctx context.Context, id, organizationID string) (*Post, error) {
     var post Post
     err := r.db.QueryRow(ctx,
-        `SELECT id, author_id, title, status, created_at FROM posts WHERE id = $1`,
-        id).Scan(&post.ID, &post.AuthorID, &post.Title, &post.Status, &post.CreatedAt)
+        `SELECT id, organization_id, author_id, title, status, created_at
+           FROM posts WHERE id = $1 AND organization_id = $2`,
+        id, organizationID).Scan(&post.ID, &post.OrganizationID, &post.AuthorID, &post.Title, &post.Status, &post.CreatedAt)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return nil, nil
+    }
     if err != nil {
         return nil, err
     }
@@ -267,6 +280,7 @@ import (
     "net/http"
 
     "app/internal/platform/httperrors"
+    "app/internal/platform/security"
 )
 
 type PostHandler struct {
@@ -279,8 +293,8 @@ func NewPostHandler(createPost CreatePostFunc, getPost GetPostFunc) *PostHandler
 }
 
 func (h *PostHandler) RegisterRoutes(mux *http.ServeMux) {
-    mux.HandleFunc("POST /posts", h.create)
-    mux.HandleFunc("GET /posts/{id}", h.get)
+    mux.Handle("POST /posts", security.RequireScopes("posts:write", h.create))
+    mux.Handle("GET /posts/{id}", security.RequireScopes("posts:read", h.get))
 }
 
 func (h *PostHandler) create(w http.ResponseWriter, r *http.Request) {
@@ -294,7 +308,7 @@ func (h *PostHandler) create(w http.ResponseWriter, r *http.Request) {
         return
     }
 
-    response, err := h.createPost(r.Context(), input)
+    response, err := h.createPost(r.Context(), input, security.ActorFrom(r.Context()))
     if err != nil {
         httperrors.WriteFromError(w, err)
         return
@@ -303,7 +317,7 @@ func (h *PostHandler) create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *PostHandler) get(w http.ResponseWriter, r *http.Request) {
-    response, err := h.getPost(r.Context(), r.PathValue("id"))
+    response, err := h.getPost(r.Context(), r.PathValue("id"), security.ActorFrom(r.Context()))
     if err != nil {
         httperrors.WriteFromError(w, err)
         return
@@ -323,8 +337,8 @@ import apperrors "app/internal/platform/errors"
 func PostNotFound(id string) error {
     return &apperrors.AppError{
         Code:    "POST_NOT_FOUND",
-        Message: "post not found",
-        Status:  404,
+        Message: "post " + id + " not found",
+        Kind:    apperrors.NotFound,
     }
 }
 ```
@@ -427,7 +441,7 @@ import (
 )
 
 func RegisterListPostsTool(server *mcp.Server, api *httpclient.Client) {
-    server.Tool("posts_list", "Lists posts with cursor pagination. Read-only.",
+    server.Tool("posts_list", "Lists posts with page/limit pagination. Read-only.",
         func(ctx context.Context, args map[string]any) (any, error) {
             return api.Get(ctx, "/posts", args)
         },
@@ -446,6 +460,8 @@ package posts
 import (
     "context"
     "testing"
+
+    "app/internal/platform/security"
 )
 
 type fakeRepo struct{ inserted []Post }
@@ -468,10 +484,8 @@ func TestCreatePost(t *testing.T) {
     bus := &fakeBus{}
     createPost := NewCreatePost(CreatePostDeps{Repo: repo, Bus: bus})
 
-    response, err := createPost(context.Background(), CreatePostInput{
-        AuthorID: "550e8400-e29b-41d4-a716-446655440000",
-        Title:    "Hello",
-    })
+    actor := security.Actor{UserID: "u_1", OrganizationID: "o_1"}
+    response, err := createPost(context.Background(), CreatePostInput{Title: "Hello"}, actor)
     if err != nil {
         t.Fatalf("unexpected error: %v", err)
     }

@@ -2,8 +2,8 @@
 
 ```ts
 // modules/{{modulo}}/mcp/{{accion}}-{{agregado}}.tool.ts
-import { defineTool } from '../../platform/mcp/define-tool';
-import { ok } from '../../platform/mcp/result';
+import { defineTool } from '@platform/mcp/define-tool';
+import { ok } from '@platform/mcp/result';
 
 export const {{simbolo}}Tool = defineTool({
   name: '{{modulo}}_{{accion}}',
@@ -27,3 +27,4 @@ export const {{simbolo}}Tool = defineTool({
 - Reemplazar `{{schema}}` por el schema de entrada.
 - Si escribe, ajustar `readOnlyHint`, `idempotentHint` y `requiredScopes`.
 - El handler no importa repos, DB ni comandos: solo `ctx.api`.
+- Registrar la tool en `modules/{{modulo}}/{{modulo}}.mcp.ts`.

@@ -128,6 +128,7 @@ modules/posts/
 ├── post.read-repo.ts
 ├── post.errors.ts          # todos los errores del agregado
 ├── post.controller.ts      # handlers + registro de rutas del módulo
+├── posts.mcp.ts            # registro MCP: lo único que importa src/mcp.ts
 ├── index.ts                # contrato público: único punto de entrada externo
 └── AGENTS.md               # reglas específicas del módulo
 ```
@@ -154,6 +155,7 @@ modules/posts/
 | Una tool MCP | `*.tool.ts` |
 | Un resource MCP | `*.resource.ts` |
 | Un prompt MCP | `*.prompt.ts` |
+| El registro MCP de un módulo | `*.mcp.ts` |
 | Tipos del dominio | `*.models.ts` |
 | Tablas del agregado (ORM) | `*.table.ts` |
 | Errores del módulo | `*.errors.ts` |
@@ -178,6 +180,7 @@ modules/posts/
 | Tools MCP | `mcp/<accion>-<agregado>.tool.ts` | Exponer un caso de uso por MCP; reenviar la credencial al API | Contener reglas, importar repos o decidir permisos |
 | Resources MCP | `mcp/<agregado>.resource.ts` | Representación de solo lectura de una entidad o documento | Escribir estado, leer la DB o exponer archivos |
 | Prompts MCP | `mcp/<accion>-<agregado>.prompt.ts` | Instrucción reutilizable para el agente | Ejecutar tools, contener secretos o reglas |
+| Registro MCP | `<modulo>.mcp.ts` | Listar las tools, resources y prompts del módulo | Importar comandos, queries, repos o DB |
 | Contrato | `index.ts` | Superficie pública del módulo | Exportar modelos o internals por comodidad |
 
 ## 6. Modelos pasivos
@@ -225,7 +228,9 @@ export async function searchPosts(input: SearchPostsDto): Promise<Page<PostRespo
 - Acceden a repos, servicios y adaptadores del **propio módulo** por import directo.
 - Dependencias explícitas (pasar repos/servicios por parámetro) **solo** si hay más de una implementación
   o la prueba lo exige. No se hace por convención.
-- Los comandos no se llaman entre sí. Si dos comandos comparten lógica, esa lógica va a `services/`.
+- Un comando no llama a otro comando del mismo módulo. Si comparten lógica, esa lógica va a `services/`.
+- Un caso de uso público de otro módulo se invoca por su `index.ts` (ver §14).
+- Si el caso de uso depende de quién actúa, recibe `actor: Actor` como segundo parámetro (ver §11).
 - Las queries no pasan por servicios de negocio: `controller → query → read-repo`.
 
 ## 8. Servicios
@@ -297,6 +302,19 @@ Agente ──Bearer──► MCP ──Bearer──► API ──► Command/Que
 - El MCP no ejecuta lógica: reenvía la credencial y traduce el resultado.
 - La autorización (identidad, scopes, organización, ownership) se resuelve en el API.
 
+### Autorización en el API
+
+| Qué se valida | Dónde | Resultado si falla |
+| --- | --- | --- |
+| Token válido (identidad) | Middleware de `platform/security`, global | 401 |
+| Scopes | El controller declara `requireScopes('posts:write')` por ruta; lo aplica `platform/security` | 403 |
+| Organización | El repo filtra toda consulta por `actor.organizationId` | 404: un recurso ajeno no existe |
+| Ownership con regla de negocio (solo el autor publica) | Comando o servicio | Error `forbidden` → 403 |
+
+- `platform/security` arma el `Actor` (`userId`, `organizationId`, `scopes`) desde el token. Nunca
+  sale del body, de la query ni de un header propio.
+- Los casos de uso que dependen de quién actúa reciben el `actor`; los que no, no lo reciben.
+
 ## 12. Eventos y listeners
 
 - El evento se define en el módulo que lo produce: `<agregado>.events.ts`.
@@ -344,8 +362,10 @@ export type { CreatePostDto } from './dtos/create-post.dto';
 export { PostCreatedEvent, type PostCreatedPayload } from './post.events';
 ```
 
-- Otro módulo importa **solo** desde `modules/<modulo>` (su `index.ts`).
-- Prohibido: `modules/posts/post.repo`, `modules/posts/commands/…`, rutas profundas entre módulos.
+- Otro módulo importa **solo** desde `@modules/<modulo>` (su `index.ts`).
+- Prohibido: `@modules/posts/post.repo`, `@modules/posts/commands/…`, rutas profundas entre módulos.
+- Única excepción: `src/mcp.ts` importa `@modules/<modulo>/<modulo>.mcp.ts`, para que el proceso MCP
+  no cargue comandos, repos ni DB.
 - El contrato exporta lo mínimo: comandos/queries públicos, DTOs y eventos. Nunca modelos internos ni repos.
 - Si un módulo necesita leer datos de otro, hay dos salidas válidas: consumir un evento o usar una query pública.
   No se importa el repo ajeno.
