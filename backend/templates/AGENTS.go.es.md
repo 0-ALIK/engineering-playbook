@@ -83,9 +83,7 @@ Si el proyecto no vendoriza el playbook, quitar esta línea y el mapa de context
 | Reaccionar a un evento | `internal/<m>/<reaccion>_listener.go` |
 | Tipos del dominio | `internal/<m>/<agregado>_models.go` |
 | Errores del módulo | `internal/<m>/<agregado>_errors.go` |
-| (MCP) Tool MCP | `internal/<m>/<accion>_mcp_tool.go` |
-| (MCP) Resource MCP | `internal/<m>/<agregado>_mcp_resource.go` |
-| (MCP) Prompt MCP | `internal/<m>/<accion>_mcp_prompt.go` |
+| (MCP) Tool, resource o prompt | `internal/<m>/<nombre>_mcp_{tool,resource,prompt}.go` |
 | DB, eventos, config, HTTP, MCP | `internal/platform/<area>/` |
 
 Si no encaja en ninguna fila, **preguntar antes de crear un package nuevo**.
@@ -108,18 +106,18 @@ No leer el playbook completo. Para cada tarea, abrir solo lo indicado:
 | Decisión fuera del default | `docs/playbook/conventions/adr.md` |
 | Antes de un PR | `docs/playbook/conventions/delivery.md` §7 |
 | Dudas de forma | `docs/playbook/examples/module-posts-go.md` |
+| {{Tema movido de este archivo}} | `docs/agents/{{tema}}.md` |
+
+Máximo 200 líneas. Lo que sobre se mueve a `docs/agents/<tema>.md` con una fila en esta tabla.
 
 Regla: del playbook se abre solo lo que indica esta tabla. Si la tarea no está en la tabla
 o el contexto no alcanza, preguntar en vez de leer todo.
 
 ## Cómo trabajar
 
-1. Leer este archivo y el `AGENTS.md` del módulo afectado.
-2. Ubicar el archivo por sufijo y leer su test.
-3. Hacer el cambio mínimo. No refactorizar de paso.
-4. Agregar tests table-driven.
-5. Ejecutar `gofmt`, `go vet` y `go test -race ./...`.
-6. Reportar qué cambió, qué no y qué quedó pendiente.
+1. Orientarse con la rutina de `docs/playbook/conventions/agents-first.md` §6.
+2. Hacer el cambio mínimo, con tests table-driven. No refactorizar de paso.
+3. Ejecutar `gofmt`, `go vet` y `go test -race ./...`. Reportar qué cambió, qué no y qué quedó pendiente.
 
 Si el cambio toca más de un módulo, `internal/platform` o el contrato de un package:
 **explicar el plan antes de escribir código**.
@@ -135,8 +133,6 @@ Si el cambio toca más de un módulo, `internal/platform` o el contrato de un pa
 
 ## Prohibido
 
-- Importar subpaquetes internos de otro módulo.
-- Crear packages por capa dentro de un módulo.
 - Poner reglas de negocio en handlers o repos.
 - (MCP) Usar una service account en el MCP o exponer CRUD genérico.
 - Agregar dependencias sin justificar en el PR.
@@ -148,10 +144,8 @@ Si el cambio toca más de un módulo, `internal/platform` o el contrato de un pa
 
 La definición de terminado está en `docs/playbook/conventions/delivery.md` §7. Además, en Go:
 
-- [ ] El módulo sigue siendo un solo package, sin subdirectorios por capa.
 - [ ] `context.Context` primero donde corresponde.
 - [ ] Errores envueltos y mapeados con `errors.As`.
-- [ ] Sin imports a subpaquetes de otros módulos.
 - [ ] SQL parametrizado y transacción si hay más de una escritura.
 - [ ] Cada ruta declara sus scopes y el actor sale de `security.ActorFrom`.
 - [ ] `gofmt`, `go vet` y `go test -race ./...` limpios.

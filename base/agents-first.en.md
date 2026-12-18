@@ -42,10 +42,18 @@ Common rules:
 | Function | ≤ 50 lines | > 80: extract rule to a service |
 | Parameters | ≤ 4 | more: use a DTO |
 | Folder depth in a module | 2 levels | 3+: separate modules |
-| Root `AGENTS.md` | ≤ 150 lines | more: move detail to `docs/` |
-| Module `AGENTS.md` | ≤ 60 lines | more: the module is too large |
+| Root `AGENTS.md` | maximum 200 lines | more: move detail to `docs/agents/<topic>.md` |
+| Module `AGENTS.md` | maximum 150 lines | more: move detail to `docs/agents/<module>-<topic>.md` |
 
-Limits are guides, not dogma: they are broken with a reason, not for convenience.
+Code limits are guides, not dogma: they are broken with a reason, not for convenience.
+
+The `AGENTS.md` limits are maximums and are checked with `wc -l`. When an `AGENTS.md` grows:
+
+- What an agent needs in every task stays in the file: stack, commands, hard rules, where code goes
+  and the context map.
+- The detail of a topic (flows, integrations, local decisions) moves to `docs/agents/<topic>.md`.
+- Every moved file is added as a row of the context map. A file in `docs/agents/` that is not in the
+  map does not exist for the agent.
 
 ## 4. One file, one role
 

@@ -83,9 +83,7 @@ If the project does not vendor the playbook, remove this line and the context ma
 | React to an event | `internal/<m>/<reaction>_listener.go` |
 | Domain types | `internal/<m>/<aggregate>_models.go` |
 | The module's errors | `internal/<m>/<aggregate>_errors.go` |
-| (MCP) MCP tool | `internal/<m>/<action>_mcp_tool.go` |
-| (MCP) MCP resource | `internal/<m>/<aggregate>_mcp_resource.go` |
-| (MCP) MCP prompt | `internal/<m>/<action>_mcp_prompt.go` |
+| (MCP) Tool, resource or prompt | `internal/<m>/<name>_mcp_{tool,resource,prompt}.go` |
 | DB, events, config, HTTP, MCP | `internal/platform/<area>/` |
 
 If it does not fit any row, **ask before creating a new package**.
@@ -108,18 +106,18 @@ Do not read the whole playbook. For each task, open only what is indicated:
 | Decision outside the default | `docs/playbook/conventions/adr.md` |
 | Before a PR | `docs/playbook/conventions/delivery.md` §7 |
 | Doubts about shape | `docs/playbook/examples/module-posts-go.md` |
+| {{Topic moved out of this file}} | `docs/agents/{{topic}}.md` |
+
+Maximum 200 lines. Whatever exceeds it moves to `docs/agents/<topic>.md` with a row in this table.
 
 Rule: from the playbook, open only what this table points to. If the task is not in the table
 or the context is not enough, ask instead of reading everything.
 
 ## How to work
 
-1. Read this file and the `AGENTS.md` of the affected module.
-2. Locate the file by suffix and read its test.
-3. Make the minimal change. Do not refactor along the way.
-4. Add table-driven tests.
-5. Run `gofmt`, `go vet` and `go test -race ./...`.
-6. Report what changed, what did not and what is pending.
+1. Get oriented with the routine in `docs/playbook/conventions/agents-first.md` §6.
+2. Make the minimal change, with table-driven tests. Do not refactor along the way.
+3. Run `gofmt`, `go vet` and `go test -race ./...`. Report what changed, what did not and what is pending.
 
 If the change touches more than one module, `internal/platform` or a package's contract:
 **explain the plan before writing code**.
@@ -135,8 +133,6 @@ If the change touches more than one module, `internal/platform` or a package's c
 
 ## Forbidden
 
-- Importing another module's internal subpackages.
-- Creating per-layer packages inside a module.
 - Putting business rules in handlers or repos.
 - (MCP) Using a service account in MCP or exposing generic CRUD.
 - Adding dependencies without justification in the PR.
@@ -148,10 +144,8 @@ If the change touches more than one module, `internal/platform` or a package's c
 
 The definition of done is in `docs/playbook/conventions/delivery.md` §7. In addition, in Go:
 
-- [ ] The module is still a single package, with no per-layer subdirectories.
 - [ ] `context.Context` first where it corresponds.
 - [ ] Errors wrapped and mapped with `errors.As`.
-- [ ] No imports to other modules' subpackages.
 - [ ] Parameterized SQL and a transaction if there is more than one write.
 - [ ] Every route declares its scopes and the actor comes from `security.ActorFrom`.
 - [ ] `gofmt`, `go vet` and `go test -race ./...` clean.

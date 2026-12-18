@@ -10,6 +10,9 @@
 
 There is no need to read the whole playbook or the rest of the module.
 
+Maximum 150 lines. If it grows, the detail goes to `docs/agents/{{module}}-<topic>.md` with a row in the
+context map of the root `AGENTS.md`.
+
 ## Main aggregate
 
 - Entity: `{{Aggregate}}` (`internal/{{module}}/{{aggregate}}_models.go`)
@@ -70,6 +73,8 @@ They consume use cases, DTOs and events; they do not import handlers or reposito
 Other modules' tables are neither read nor written.
 
 ## MCP
+
+Only if the module exposes MCP; otherwise, delete this section.
 
 | Primitive | File | Name | Scopes |
 | --- | --- | --- | --- |

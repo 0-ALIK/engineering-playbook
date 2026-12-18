@@ -10,6 +10,9 @@
 
 No hace falta leer el playbook completo ni el resto del módulo.
 
+Máximo 150 líneas. Si crece, el detalle va a `docs/agents/{{modulo}}-<tema>.md` con una fila en el mapa
+de contexto del `AGENTS.md` raíz.
+
 ## Agregado principal
 
 - Entidad: `{{Post}}` (`{{post.models.ts}}`)
@@ -60,6 +63,8 @@ No exporta modelos internos, repos, servicios ni adaptadores.
 | {{PostgreSQL}} | {{persistencia}} | `platform/database/` |
 
 ## MCP
+
+Solo si el módulo expone MCP; si no, borrar esta sección.
 
 | Primitiva | Archivo | Nombre | Scopes |
 | --- | --- | --- | --- |

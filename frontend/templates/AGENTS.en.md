@@ -98,6 +98,11 @@ Do not read the whole playbook. For each task, open only what is indicated:
 | Tests | `docs/playbook/conventions/testing.md` |
 | Doubts about shape | `docs/playbook/examples/module-projects.md` |
 | Framework rules | `docs/playbook/ports/{{port}}.md` |
+| Decision outside the default | `docs/playbook/conventions/adr.md` |
+| Before a PR | `docs/playbook/conventions/delivery.md` §7 |
+| {{Topic moved out of this file}} | `docs/agents/{{topic}}.md` |
+
+Maximum 200 lines. Whatever exceeds it moves to `docs/agents/<topic>.md` with a row in this table.
 
 Rule: from the playbook, open only what this table points to. If the task is not in the table
 or the context is not enough, ask instead of reading everything. If the stack has no port, delete the
@@ -129,19 +134,15 @@ If the project does not vendor the playbook, remove this line.
 
 ## How to work
 
-1. Read this file and the `AGENTS.md` of the affected module.
-2. Locate the piece by suffix with `grep` (`*.page.ts`, `*.widget.ts`, `*.service.ts`, `*.api.ts`).
-3. Make the minimal change. Do not refactor along the way.
-4. Update tests at the right level.
-5. Run tests and lint.
-6. Report what changed, what did not, and what is pending.
+1. Get oriented with the routine in `docs/playbook/conventions/agents-first.md` §6.
+2. Make the minimal change, with its tests. Do not refactor along the way.
+3. Run tests and lint. Report what changed, what did not and what is pending.
 
 If the change touches more than one module, `platform/` or the routes contract:
 **explain the plan before writing code**.
 
 ## Forbidden
 
-- Importing another module's internals.
 - HTTP or business rules in components.
 - Duplicating the service state in a component.
 - Tabs or modals with local state instead of the URL.
@@ -152,11 +153,8 @@ If the change touches more than one module, `platform/` or the routes contract:
 
 ## Closing checklist
 
-- [ ] Page, widget or component in the right folder.
-- [ ] No business logic in page or component.
-- [ ] No HTTP outside `api/`.
+The definition of done is in `docs/playbook/conventions/delivery.md` §7. In addition, in this stack:
+
+- [ ] Page, widget or component in the right folder; no HTTP outside `api/`.
 - [ ] Mutation with local update, no subsequent GET.
-- [ ] Route/tab/modal reflected in the URL.
-- [ ] Tests for the service and the main interaction.
-- [ ] Clean lint and types.
-- [ ] Module `AGENTS.md` updated if a rule or route changed.
+- [ ] Route, tab, view and modal reflected in the URL.

@@ -10,6 +10,9 @@
 
 There is no need to read the whole playbook or the rest of the module.
 
+Maximum 150 lines. If it grows, the detail goes to `docs/agents/{{module}}-<topic>.md` with a row in the
+context map of the root `AGENTS.md`.
+
 ## Main aggregate
 
 - Entity: `{{Post}}` (`{{post.models.ts}}`)
@@ -60,6 +63,8 @@ It does not export internal models, repos, services or adapters.
 | {{PostgreSQL}} | {{persistence}} | `platform/database/` |
 
 ## MCP
+
+Only if the module exposes MCP; otherwise, delete this section.
 
 | Primitive | File | Name | Scopes |
 | --- | --- | --- | --- |

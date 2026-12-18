@@ -90,13 +90,9 @@ Si el proyecto no vendoriza el playbook, quitar esta línea y el mapa de context
 | Tablas del agregado (ORM) | `modules/<m>/<agregado>.table.ts` |
 | Tipos del dominio | `modules/<m>/<agregado>.models.ts` |
 | Error propio del módulo | `modules/<m>/<agregado>.errors.ts` |
-| (MCP) Exponer un caso de uso por MCP | `modules/<m>/mcp/<accion>-<agregado>.tool.ts` |
-| (MCP) Exponer una entidad de solo lectura por MCP | `modules/<m>/mcp/<agregado>.resource.ts` |
-| (MCP) Instrucción reutilizable MCP | `modules/<m>/mcp/<accion>-<agregado>.prompt.ts` |
-| (MCP) Registrar las primitives MCP del módulo | `modules/<m>/<modulo>.mcp.ts` |
-| (MCP) Servidor MCP, registry y transportes | `platform/mcp/` |
-| Config, DB, log, HTTP base | `platform/<area>/` |
-| Algo que usan varios módulos y no decide nada | `platform/<area>/` |
+| (MCP) Tool, resource o prompt | `modules/<m>/mcp/<accion>-<agregado>.{tool,resource,prompt}.ts` |
+| (MCP) Registrar las primitives del módulo | `modules/<m>/<modulo>.mcp.ts` |
+| Config, DB, log, HTTP base, MCP, algo que usan varios módulos y no decide nada | `platform/<area>/` |
 | Transporte de email/SMS/push | `platform/messaging/<canal>.adapter.ts` |
 
 Si no encaja en ninguna fila, **preguntar antes de crear una carpeta nueva**.
@@ -121,6 +117,9 @@ No leer el playbook completo. Para cada tarea, abrir solo lo indicado:
 | Antes de un PR | `docs/playbook/conventions/delivery.md` §7 |
 | Dudas de forma | `docs/playbook/examples/module-posts.md` |
 | Reglas del framework | `docs/playbook/ports/{{port}}.md` |
+| {{Tema movido de este archivo}} | `docs/agents/{{tema}}.md` |
+
+Máximo 200 líneas. Lo que sobre se mueve a `docs/agents/<tema>.md` con una fila en esta tabla.
 
 Regla: del playbook se abre solo lo que indica esta tabla. Si la tarea no está en la tabla
 o el contexto no alcanza, preguntar en vez de leer todo. Si el stack no tiene port, borrar la fila
@@ -128,24 +127,18 @@ o el contexto no alcanza, preguntar en vez de leer todo. Si el stack no tiene po
 
 ## Convenciones de código
 
+Resumen; el detalle está en `docs/playbook/conventions/code-conventions.md`.
+
 - Archivos `kebab-case` con sufijo; tipos `PascalCase`; funciones `camelCase`.
-- Un archivo, un rol, un símbolo principal. Excepción: `<agregado>.events.ts` y
-  `<agregado>.errors.ts` agrupan por agregado. ≤ 300 líneas por archivo.
-- Comandos y queries son funciones: reciben un DTO, devuelven un DTO. Si el port del framework
-  usa clases con `execute()`, se sigue esa forma.
-- Repos: funciones con nombre explícito (`insertPost`, `addPhoto`). Sin repositorios genéricos.
+- Repos con nombre explícito (`insertPost`, `addPhoto`). Sin repositorios genéricos.
 - Errores de dominio con `code` estable y `kind`; el status HTTP lo decide `platform/errors`.
-- Sin `any`, sin `console.log`.
-- Fechas `Date` en el dominio, ISO 8601 en el borde. IDs `string`.
+- Sin `any`, sin `console.log`. Fechas `Date` en el dominio, ISO 8601 en el borde.
 
 ## Cómo trabajar
 
-1. Leer este archivo y el `AGENTS.md` del módulo afectado.
-2. Ubicar el archivo por sufijo con `grep`; leer el test más cercano.
-3. Hacer el cambio mínimo. No refactorizar de paso.
-4. Agregar o ajustar tests en el nivel adecuado.
-5. Ejecutar tests y lint.
-6. Reportar: qué cambió, qué no, y qué quedó pendiente.
+1. Orientarse con la rutina de `docs/playbook/conventions/agents-first.md` §6.
+2. Hacer el cambio mínimo, con sus tests. No refactorizar de paso.
+3. Ejecutar tests y lint. Reportar qué cambió, qué no y qué quedó pendiente.
 
 Si el cambio requiere tocar más de un módulo, `platform/` o el esquema de base de datos:
 **explicar el plan antes de escribir código**.
@@ -160,14 +153,11 @@ Si el cambio requiere tocar más de un módulo, `platform/` o el esquema de base
 
 ## Prohibido
 
-- Importar internals de otro módulo.
-- Poner reglas de negocio en controllers o repos.
 - (MCP) Usar una service account en el MCP o exponer CRUD genérico.
 - Agregar dependencias sin justificar en el PR.
 - Editar migraciones ya aplicadas o código generado.
 - Dejar `TODO` sin dueño, código comentado o `console.log`.
 - Crear abstracciones "por si acaso".
-- Crear carpetas `utils/`, `helpers/`, `shared/` o `common/` (lo compartido es `platform/`).
 
 ## Checklist de cierre
 

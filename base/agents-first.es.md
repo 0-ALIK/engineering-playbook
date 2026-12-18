@@ -42,10 +42,18 @@ Reglas comunes:
 | Función | ≤ 50 líneas | > 80: extraer regla a servicio |
 | Parámetros | ≤ 4 | más: usar un DTO |
 | Profundidad de carpetas en un módulo | 2 niveles | 3+: módulos separados |
-| `AGENTS.md` raíz | ≤ 150 líneas | más: mover detalle a `docs/` |
-| `AGENTS.md` de módulo | ≤ 60 líneas | más: el módulo es demasiado grande |
+| `AGENTS.md` raíz | máximo 200 líneas | más: mover detalle a `docs/agents/<tema>.md` |
+| `AGENTS.md` de módulo | máximo 150 líneas | más: mover detalle a `docs/agents/<modulo>-<tema>.md` |
 
-Los límites son guías, no dogmas: se rompen con una razón, no por comodidad.
+Los límites de código son guías, no dogmas: se rompen con una razón, no por comodidad.
+
+Los de `AGENTS.md` son máximos y se verifican con `wc -l`. Cuando un `AGENTS.md` crece:
+
+- Se queda en el archivo lo que un agente necesita en toda tarea: stack, comandos, reglas duras,
+  dónde va el código y el mapa de contexto.
+- El detalle de un tema (flujos, integraciones, decisiones locales) se mueve a `docs/agents/<tema>.md`.
+- Cada archivo movido se agrega como fila del mapa de contexto. Un archivo de `docs/agents/` que no
+  está en el mapa no existe para el agente.
 
 ## 4. Un archivo, un rol
 

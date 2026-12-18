@@ -10,6 +10,9 @@
 
 There is no need to read the whole playbook or the rest of the module.
 
+Maximum 150 lines. If it grows, the detail goes to `docs/agents/{{module}}-<topic>.md` with a row in the
+context map of the root `AGENTS.md`.
+
 ## Main aggregate
 
 - Model: `{{Project}}` (`models/{{project}}.model.ts`)

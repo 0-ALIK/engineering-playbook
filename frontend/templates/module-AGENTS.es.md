@@ -10,6 +10,9 @@
 
 No hace falta leer el playbook completo ni el resto del módulo.
 
+Máximo 150 líneas. Si crece, el detalle va a `docs/agents/{{modulo}}-<tema>.md` con una fila en el mapa
+de contexto del `AGENTS.md` raíz.
+
 ## Agregado principal
 
 - Modelo: `{{Project}}` (`models/{{project}}.model.ts`)

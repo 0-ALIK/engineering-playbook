@@ -98,6 +98,11 @@ No leer el playbook completo. Para cada tarea, abrir solo lo indicado:
 | Tests | `docs/playbook/conventions/testing.md` |
 | Dudas de forma | `docs/playbook/examples/module-projects.md` |
 | Reglas del framework | `docs/playbook/ports/{{port}}.md` |
+| Decisión fuera del default | `docs/playbook/conventions/adr.md` |
+| Antes de un PR | `docs/playbook/conventions/delivery.md` §7 |
+| {{Tema movido de este archivo}} | `docs/agents/{{tema}}.md` |
+
+Máximo 200 líneas. Lo que sobre se mueve a `docs/agents/<tema>.md` con una fila en esta tabla.
 
 Regla: del playbook se abre solo lo que indica esta tabla. Si la tarea no está en la tabla
 o el contexto no alcanza, preguntar en vez de leer todo. Si el stack no tiene port, borrar la fila
@@ -129,19 +134,15 @@ Si el proyecto no vendoriza el playbook, quitar esta línea.
 
 ## Cómo trabajar
 
-1. Leer este archivo y el `AGENTS.md` del módulo afectado.
-2. Ubicar la pieza por sufijo con `grep` (`*.page.ts`, `*.widget.ts`, `*.service.ts`, `*.api.ts`).
-3. Hacer el cambio mínimo. No refactorizar de paso.
-4. Actualizar tests en el nivel adecuado.
-5. Ejecutar tests y lint.
-6. Reportar qué cambió, qué no y qué quedó pendiente.
+1. Orientarse con la rutina de `docs/playbook/conventions/agents-first.md` §6.
+2. Hacer el cambio mínimo, con sus tests. No refactorizar de paso.
+3. Ejecutar tests y lint. Reportar qué cambió, qué no y qué quedó pendiente.
 
 Si el cambio toca más de un módulo, `platform/` o el contrato de rutas:
 **explicar el plan antes de escribir código**.
 
 ## Prohibido
 
-- Importar internals de otro módulo.
 - HTTP o reglas de negocio en componentes.
 - Duplicar en un componente el estado del service.
 - Tabs o modales con estado local en vez de URL.
@@ -152,11 +153,8 @@ Si el cambio toca más de un módulo, `platform/` o el contrato de rutas:
 
 ## Checklist de cierre
 
-- [ ] Página, widget o componente en la carpeta correcta.
-- [ ] Sin lógica de negocio en página ni componente.
-- [ ] Sin HTTP fuera de `api/`.
+La definición de terminado está en `docs/playbook/conventions/delivery.md` §7. Además, en este stack:
+
+- [ ] Página, widget o componente en la carpeta correcta; sin HTTP fuera de `api/`.
 - [ ] Mutación con actualización local, sin GET posterior.
-- [ ] Ruta/tab/modal reflejados en la URL.
-- [ ] Tests del service y de la interacción principal.
-- [ ] Lint y tipos limpios.
-- [ ] `AGENTS.md` del módulo actualizado si cambió una regla o una ruta.
+- [ ] Ruta, tab, vista y modal reflejados en la URL.

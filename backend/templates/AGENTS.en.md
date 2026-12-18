@@ -90,13 +90,9 @@ If the project does not vendor the playbook, remove this line and the context ma
 | The aggregate's tables (ORM) | `modules/<m>/<aggregate>.table.ts` |
 | Domain types | `modules/<m>/<aggregate>.models.ts` |
 | The module's own error | `modules/<m>/<aggregate>.errors.ts` |
-| (MCP) Expose a use case over MCP | `modules/<m>/mcp/<action>-<aggregate>.tool.ts` |
-| (MCP) Expose a read-only entity over MCP | `modules/<m>/mcp/<aggregate>.resource.ts` |
-| (MCP) Reusable MCP instruction | `modules/<m>/mcp/<action>-<aggregate>.prompt.ts` |
-| (MCP) Register the module's MCP primitives | `modules/<m>/<module>.mcp.ts` |
-| (MCP) MCP server, registry and transports | `platform/mcp/` |
-| Config, DB, log, base HTTP | `platform/<area>/` |
-| Something several modules use and that decides nothing | `platform/<area>/` |
+| (MCP) Tool, resource or prompt | `modules/<m>/mcp/<action>-<aggregate>.{tool,resource,prompt}.ts` |
+| (MCP) Register the module's primitives | `modules/<m>/<module>.mcp.ts` |
+| Config, DB, log, base HTTP, MCP, something several modules use and that decides nothing | `platform/<area>/` |
 | Email/SMS/push transport | `platform/messaging/<channel>.adapter.ts` |
 
 If it does not fit any row, **ask before creating a new folder**.
@@ -121,6 +117,9 @@ Do not read the whole playbook. For each task, open only what is indicated:
 | Before a PR | `docs/playbook/conventions/delivery.md` §7 |
 | Doubts about shape | `docs/playbook/examples/module-posts.md` |
 | Framework rules | `docs/playbook/ports/{{port}}.md` |
+| {{Topic moved out of this file}} | `docs/agents/{{topic}}.md` |
+
+Maximum 200 lines. Whatever exceeds it moves to `docs/agents/<topic>.md` with a row in this table.
 
 Rule: from the playbook, open only what this table points to. If the task is not in the table
 or the context is not enough, ask instead of reading everything. If the stack has no port, delete the
@@ -128,24 +127,18 @@ or the context is not enough, ask instead of reading everything. If the stack ha
 
 ## Code conventions
 
+Summary; the detail is in `docs/playbook/conventions/code-conventions.md`.
+
 - `kebab-case` files with a suffix; `PascalCase` types; `camelCase` functions.
-- One file, one role, one main symbol. Exception: `<aggregate>.events.ts` and
-  `<aggregate>.errors.ts` group by aggregate. ≤ 300 lines per file.
-- Commands and queries are functions: they receive a DTO, return a DTO. If the framework port
-  uses classes with `execute()`, that shape is followed.
-- Repos: functions with explicit names (`insertPost`, `addPhoto`). No generic repositories.
+- Repos with explicit names (`insertPost`, `addPhoto`). No generic repositories.
 - Domain errors with a stable `code` and a `kind`; the HTTP status is decided by `platform/errors`.
-- No `any`, no `console.log`.
-- `Date` dates in the domain, ISO 8601 at the edge. `string` IDs.
+- No `any`, no `console.log`. `Date` dates in the domain, ISO 8601 at the edge.
 
 ## How to work
 
-1. Read this file and the `AGENTS.md` of the affected module.
-2. Locate the file by suffix with `grep`; read the closest test.
-3. Make the minimal change. Do not refactor along the way.
-4. Add or adjust tests at the right level.
-5. Run tests and lint.
-6. Report: what changed, what did not, and what is pending.
+1. Get oriented with the routine in `docs/playbook/conventions/agents-first.md` §6.
+2. Make the minimal change, with its tests. Do not refactor along the way.
+3. Run tests and lint. Report what changed, what did not and what is pending.
 
 If the change requires touching more than one module, `platform/` or the database schema:
 **explain the plan before writing code**.
@@ -160,14 +153,11 @@ If the change requires touching more than one module, `platform/` or the databas
 
 ## Forbidden
 
-- Importing another module's internals.
-- Putting business rules in controllers or repos.
 - (MCP) Using a service account in MCP or exposing generic CRUD.
 - Adding dependencies without justification in the PR.
 - Editing migrations already applied or generated code.
 - Leaving `TODO` without an owner, commented-out code or `console.log`.
 - Creating "just in case" abstractions.
-- Creating `utils/`, `helpers/`, `shared/` or `common/` folders (what is shared is `platform/`).
 
 ## Closing checklist
 

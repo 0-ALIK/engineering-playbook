@@ -10,6 +10,9 @@
 
 No hace falta leer el playbook completo ni el resto del módulo.
 
+Máximo 150 líneas. Si crece, el detalle va a `docs/agents/{{modulo}}-<tema>.md` con una fila en el mapa
+de contexto del `AGENTS.md` raíz.
+
 ## Agregado principal
 
 - Entidad: `{{Agregado}}` (`internal/{{modulo}}/{{agregado}}_models.go`)
@@ -70,6 +73,8 @@ Consumen casos de uso, DTOs y eventos; no importan handlers ni repositorios.
 No se leen ni escriben tablas de otros módulos.
 
 ## MCP
+
+Solo si el módulo expone MCP; si no, borrar esta sección.
 
 | Primitiva | Archivo | Nombre | Scopes |
 | --- | --- | --- | --- |
