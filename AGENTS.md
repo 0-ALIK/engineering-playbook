@@ -60,9 +60,7 @@ frontend/
     └── react-native.{es,en}.md      # traducción a React Native
 scripts/
 ├── sync-playbook.ps1        # vendoriza un lado y un idioma (Windows)
-├── sync-playbook.sh         # vendoriza un lado y un idioma (bash)
-├── VERSION.template.es.md   # sello de versión, español
-└── VERSION.template.en.md   # sello de versión, inglés
+└── sync-playbook.sh         # vendoriza un lado y un idioma (bash)
 ```
 
 `README.md` y `AGENTS.md` raíz son archivos meta y se mantienen solo en español.

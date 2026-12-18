@@ -117,6 +117,18 @@ navigation.setParams({ modalTask: task.id });
 - Si el modal se presenta como pantalla (`presentation: 'modal'`), el param sigue siendo la fuente de
   verdad y `goBack()` limpia la ruta.
 
+### Variación de vista
+
+Solo si el diseño mobile la contempla. Es un param de la pantalla, igual que el modal:
+
+```tsx
+const view = VIEWS.includes(route.params.view) ? route.params.view : DEFAULT_VIEW;
+navigation.setParams({ view: next === DEFAULT_VIEW ? undefined : next });
+```
+
+- `setParams` no agrega una entrada al stack: el back sale de la pantalla.
+- Deep link: `myapp://users?view=cards`.
+
 ## 5. Datos
 
 Se reutilizan las reglas del port de React:

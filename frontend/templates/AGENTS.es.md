@@ -89,7 +89,8 @@ No leer el playbook completo. Para cada tarea, abrir solo lo indicado:
 | Crear un módulo | `docs/playbook/conventions/architecture.md` §2–3 |
 | Nueva página | `docs/playbook/conventions/architecture.md` §3 |
 | Nueva ruta o tab | `docs/playbook/conventions/routing.md` §2 |
-| Modal u overlay | `docs/playbook/conventions/routing.md` §3 |
+| Variación de vista | `docs/playbook/conventions/routing.md` §3 |
+| Modal u overlay | `docs/playbook/conventions/routing.md` §4 |
 | Cargar datos | `docs/playbook/conventions/data.md` §3 |
 | Mutación | `docs/playbook/conventions/data.md` §4–5 |
 | Componente compartido | `docs/playbook/conventions/architecture.md` §3, §7 |

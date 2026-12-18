@@ -89,7 +89,8 @@ Do not read the whole playbook. For each task, open only what is indicated:
 | Create a module | `docs/playbook/conventions/architecture.md` §2–3 |
 | New page | `docs/playbook/conventions/architecture.md` §3 |
 | New route or tab | `docs/playbook/conventions/routing.md` §2 |
-| Modal or overlay | `docs/playbook/conventions/routing.md` §3 |
+| View variation | `docs/playbook/conventions/routing.md` §3 |
+| Modal or overlay | `docs/playbook/conventions/routing.md` §4 |
 | Loading data | `docs/playbook/conventions/data.md` §3 |
 | Mutation | `docs/playbook/conventions/data.md` §4–5 |
 | Shared component | `docs/playbook/conventions/architecture.md` §3, §7 |

@@ -216,7 +216,12 @@ import type { Project } from '../models/project.model';
 import type { ProjectDto } from '../models/project.dto';
 
 function toProject(dto: ProjectDto): Project {
-  return { ...dto, updatedAt: new Date(dto.updated_at) };
+  return {
+    id: dto.id,
+    name: dto.name,
+    status: dto.status,
+    updatedAt: new Date(dto.updated_at),
+  };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -304,6 +309,33 @@ export class TaskDetailModalWidget {
 
 - Abrir: `queryParams: { modalTask: id }` con `queryParamsHandling: 'merge'`.
 - El back cierra el modal porque el param deja de estar.
+
+### Variación de vista
+
+```ts
+// ui/pages/users.page.ts (fragmento)
+const VIEWS = ['table', 'cards', 'profile-photos'] as const;
+type UsersView = (typeof VIEWS)[number];
+const DEFAULT_VIEW: UsersView = 'table';
+
+readonly view = computed<UsersView>(() => {
+  const value = this.params()?.get('view') as UsersView;
+  return VIEWS.includes(value) ? value : DEFAULT_VIEW;
+});
+
+setView(view: UsersView): void {
+  this.router.navigate([], {
+    relativeTo: this.route,
+    queryParams: { view: view === DEFAULT_VIEW ? null : view },
+    queryParamsHandling: 'merge',
+    replaceUrl: true,
+  });
+}
+```
+
+- La vista activa es un `computed` sobre `queryParamMap`; no hay signal `selectedView`.
+- `replaceUrl: true`: el back sale de la página, no recorre las variaciones.
+- Un `view` desconocido se normaliza con `setView(DEFAULT_VIEW)` al iniciar la página.
 
 ## 10. Tests
 

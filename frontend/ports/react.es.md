@@ -217,7 +217,12 @@ import type { Project } from '../models/project.model';
 import type { ProjectDto } from '../models/project.dto';
 
 function toProject(dto: ProjectDto): Project {
-  return { ...dto, updatedAt: new Date(dto.updated_at) };
+  return {
+    id: dto.id,
+    name: dto.name,
+    status: dto.status,
+    updatedAt: new Date(dto.updated_at),
+  };
 }
 
 export const projectApi = {
@@ -282,7 +287,33 @@ export function TaskDetailModalWidget() {
 // Abrir: setParams(prev => { prev.set('modalTask', id); return prev; })
 ```
 
-`replace: true` evita llenar el historial con cada apertura; el back cierra el modal.
+Abrir agrega una entrada al historial, así el back cierra el modal. Cerrar usa `replace: true` para
+que el back no lo vuelva a abrir.
+
+### Variación de vista
+
+```tsx
+// ui/pages/users.page.tsx (fragmento)
+const VIEWS = ['table', 'cards', 'profile-photos'] as const;
+type UsersView = (typeof VIEWS)[number];
+const DEFAULT_VIEW: UsersView = 'table';
+
+const [params, setParams] = useSearchParams();
+const raw = params.get('view') as UsersView;
+const view: UsersView = VIEWS.includes(raw) ? raw : DEFAULT_VIEW;
+
+function setView(next: UsersView) {
+  setParams((prev) => {
+    if (next === DEFAULT_VIEW) prev.delete('view');
+    else prev.set('view', next);
+    return prev;
+  }, { replace: true });
+}
+```
+
+- La vista activa se deriva de `useSearchParams`; no hay `useState` para la vista.
+- `replace: true`: el back sale de la página, no recorre las variaciones.
+- Un `view` desconocido se normaliza con `setView(DEFAULT_VIEW)` en un `useEffect` de la página.
 
 ## 10. Tests
 

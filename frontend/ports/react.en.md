@@ -217,7 +217,12 @@ import type { Project } from '../models/project.model';
 import type { ProjectDto } from '../models/project.dto';
 
 function toProject(dto: ProjectDto): Project {
-  return { ...dto, updatedAt: new Date(dto.updated_at) };
+  return {
+    id: dto.id,
+    name: dto.name,
+    status: dto.status,
+    updatedAt: new Date(dto.updated_at),
+  };
 }
 
 export const projectApi = {
@@ -282,7 +287,33 @@ export function TaskDetailModalWidget() {
 // Open: setParams(prev => { prev.set('modalTask', id); return prev; })
 ```
 
-`replace: true` avoids filling the history with every opening; back closes the modal.
+Opening pushes a history entry, so back closes the modal. Closing uses `replace: true` so back does
+not reopen it.
+
+### View variation
+
+```tsx
+// ui/pages/users.page.tsx (excerpt)
+const VIEWS = ['table', 'cards', 'profile-photos'] as const;
+type UsersView = (typeof VIEWS)[number];
+const DEFAULT_VIEW: UsersView = 'table';
+
+const [params, setParams] = useSearchParams();
+const raw = params.get('view') as UsersView;
+const view: UsersView = VIEWS.includes(raw) ? raw : DEFAULT_VIEW;
+
+function setView(next: UsersView) {
+  setParams((prev) => {
+    if (next === DEFAULT_VIEW) prev.delete('view');
+    else prev.set('view', next);
+    return prev;
+  }, { replace: true });
+}
+```
+
+- The active view is derived from `useSearchParams`; there is no `useState` for the view.
+- `replace: true`: back leaves the page, it does not walk through the variations.
+- An unknown `view` is normalized with `setView(DEFAULT_VIEW)` in a page `useEffect`.
 
 ## 10. Tests
 

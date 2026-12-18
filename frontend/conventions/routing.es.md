@@ -14,7 +14,7 @@ La URL es el estado navegable de la aplicación. Aplica a web y mobile.
 | Filtro u orden compartible | Query param | `/projects/42/tasks?status=open&sort=dueDate` |
 
 Regla: **si el usuario debe poder compartir o volver a ese estado, va en la URL**. Si es efímero y no
-aportar valor (scroll, hover), no.
+aporta valor (scroll, hover), no.
 
 ## 2. Tabs como subrutas
 

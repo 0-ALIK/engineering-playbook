@@ -164,11 +164,11 @@ También reescribe los links internos para que apunten a los archivos sin sufijo
 `templates/module-AGENTS.<idioma>.md` como `templates/module-AGENTS.md` y escribe `VERSION.md`
 con el idioma y avisa si `AGENTS.md` conserva `{{placeholders}}`.
 
-No copies el `AGENTS.md` de este repositorio (son reglas para editar el playbook), ni los ports de
+No se copia el `AGENTS.md` de este repositorio (son reglas para editar el playbook), ni los ports de
 otros stacks, ni ejemplos de otro lado. El playbook vendorizado no se edita a mano: se resincroniza.
 
-Si un `AGENTS.md` quedó con acentos rotos o querés regenerar la plantilla, usá `-Init -Force` en
-PowerShell o `--init --force` en bash. Reemplaza el archivo completo: perdés los placeholders ya
+Si un `AGENTS.md` quedó con acentos rotos o se quiere regenerar la plantilla, se usa `-Init -Force` en
+PowerShell o `--init --force` en bash. Reemplaza el archivo completo: se pierden los placeholders ya
 completados. El script escribe UTF-8 sin BOM; el `.ps1` va con BOM para que Windows PowerShell 5.1
 interprete bien los acentos.
 

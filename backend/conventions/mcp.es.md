@@ -209,7 +209,7 @@ El MCP alimenta a un LLM: la salida es contexto y se paga en tokens.
 - Log estructurado por llamada: `tool`, `actor`, `organizationId`, `requestId`, duración, estado.
 - Nunca loguear el token, el body completo ni datos personales innecesarios.
 - Auditoría en el API y en el MCP: son dos capas distintas.
-- Métricas: llamadas por tool, errores por código, latencia y tokens de salida.
+- Métricas, si el proyecto ya las tiene: llamadas por tool, errores por código, latencia y tokens de salida.
 - El `requestId` se propaga al API para correlacionar ambas capas.
 
 ## 12. Versionado
