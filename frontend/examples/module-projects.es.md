@@ -21,10 +21,10 @@ modules/projects/
 │   └── task.service.ts
 ├── models/
 │   ├── project.model.ts
-│   ├── task.model.ts
-│   └── project.dto.ts          # solo porque la API usa snake_case
+│   └── task.model.ts
 ├── api/
 │   ├── project.api.ts
+│   ├── project.dto.ts          # solo porque las fechas llegan como string ISO
 │   └── task.api.ts
 ├── projects.routes.ts
 ├── index.ts
@@ -39,6 +39,7 @@ export interface Project {
   id: string;
   name: string;
   status: 'active' | 'archived';
+  version: number;
   updatedAt: Date;
 }
 
@@ -53,13 +54,14 @@ export interface Task {
 ```
 
 ```ts
-// models/project.dto.ts
-// La API devuelve snake_case y fechas ISO: se mapea en api/, no en la UI.
+// api/project.dto.ts
+// Contrato HTTP: camelCase y fechas ISO como string. Se mapea a Date en api/, no en la UI.
 export interface ProjectDto {
   id: string;
   name: string;
   status: 'active' | 'archived';
-  updated_at: string;
+  version: number;
+  updatedAt: string;
 }
 ```
 
@@ -67,39 +69,44 @@ export interface ProjectDto {
 
 ```ts
 // api/project.api.ts
-import { http } from '../../../platform/http/client';
+import { http } from '@platform/http/client';
+import { toAppError } from '@platform/http/app-error';
+import type { Page } from '@platform/http/page';
 import type { Project } from '../models/project.model';
-import type { ProjectDto } from '../models/project.dto';
+import type { ProjectDto } from './project.dto';
 
 function toProject(dto: ProjectDto): Project {
   return {
     id: dto.id,
     name: dto.name,
     status: dto.status,
-    updatedAt: new Date(dto.updated_at),
+    version: dto.version,
+    updatedAt: new Date(dto.updatedAt),
   };
 }
 
 export const projectApi = {
-  async list(page: number, pageSize: number) {
-    const { data, total } = await http.get<{ data: ProjectDto[]; total: number }>(
-      '/api/projects',
-      { page, pageSize },
-    );
-    return { items: data.map(toProject), total };
+  async list(page: number, limit: number): Promise<Page<Project>> {
+    const res = await http.get<Page<ProjectDto>>('/api/projects', { page, limit });
+    return { items: res.items.map(toProject), page: res.page, limit: res.limit, total: res.total };
   },
 
   async getById(id: string): Promise<Project> {
     return toProject(await http.get<ProjectDto>(`/api/projects/${id}`));
   },
 
-  async update(id: string, input: { name: string }): Promise<Project> {
-    return toProject(await http.patch<ProjectDto>(`/api/projects/${id}`, input));
+  async update(id: string, input: { name: string; version: number }): Promise<Project> {
+    try {
+      return toProject(await http.patch<ProjectDto>(`/api/projects/${id}`, input));
+    } catch (error) {
+      throw toAppError(error, toProject);   // 409: error.current ya es un Project
+    }
   },
 };
 ```
 
-`api/` traduce DTO → modelo y errores HTTP → `AppError`. No guarda estado.
+`api/` traduce DTO → modelo y errores HTTP → `AppError`, incluido `current` con el mismo mapper.
+No guarda estado.
 
 ## Service del proyecto
 
@@ -128,9 +135,16 @@ class ProjectService {
     return request;
   }
 
-  async rename(id: string, name: string): Promise<void> {
-    const updated = await projectApi.update(id, { name });
-    this._project.set(updated);          // reemplaza con la respuesta, sin GET
+  async rename(project: Project, name: string): Promise<void> {
+    try {
+      const updated = await projectApi.update(project.id, { name, version: project.version });
+      this._project.set(updated);                    // reemplaza con la respuesta, sin GET
+    } catch (error) {
+      const appError = toAppError<Project>(error);
+      if (appError.status === 409 && appError.current) this._project.set(appError.current);
+      else if (appError.status === 409) await this.fetch(project.id);  // 409 sin current
+      this._error.set(appError);
+    }
   }
 
   private async fetch(id: string): Promise<Project> {
@@ -301,7 +315,7 @@ class ProjectHeaderWidget {
 
   async onRename(name: string) {
     this.saving.set(true);
-    try { await this.projectService.rename(this.project().id, name); }
+    try { await this.projectService.rename(this.project(), name); }
     finally { this.saving.set(false); }
   }
 
@@ -358,5 +372,6 @@ export { TaskService } from './services/task.service';
 - Cada tab carga su propia colección y no la recarga al volver.
 - Las mutaciones actualizan el estado y no hacen GET.
 - El modal vive en la URL y se deriva, no se guarda en un booleano.
-- `api/` mapea DTO → modelo; la UI nunca ve snake_case.
+- `api/` mapea DTO → modelo; la UI nunca ve el DTO ni fechas como string.
+- Un 409 reemplaza la copia local con `error.current`; sin `current`, recarga solo ese proyecto.
 - Página compone widgets; widget compone componentes.

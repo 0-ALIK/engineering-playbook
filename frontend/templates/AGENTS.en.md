@@ -52,7 +52,7 @@ When creating a module, copy `docs/playbook/templates/module-AGENTS.md` to
 ## Hard rules
 
 1. A change touches **one module**. If it needs two, it is split.
-2. Between modules **only** `modules/<module>` is imported (its `index.ts`).
+2. Between modules **only** `@modules/<module>` is imported (its `index.ts`).
 3. A **page** composes widgets and triggers the GET for its route. No business rules.
 4. A **widget** executes business and mutations. It is not a route destination and does not compose other widgets.
 5. A **component** does not know business services: it receives data and emits events.
@@ -72,9 +72,9 @@ When creating a module, copy `docs/playbook/templates/module-AGENTS.md` to
 | A reusable button, input, badge | `src/ui/components/<name>.component.ts` |
 | Call the API | `modules/<m>/api/<aggregate>.api.ts` |
 | State and rules of an aggregate | `modules/<m>/services/<aggregate>.service.ts` |
-| External integration (maps, camera, push) | `modules/<m>/services/<system>.adapter.ts` |
+| External integration (maps, camera, push) | `modules/<m>/adapters/<system>.adapter.ts` |
 | Domain types | `modules/<m>/models/<aggregate>.model.ts` |
-| Raw API shape (if different) | `modules/<m>/models/<aggregate>.dto.ts` |
+| Raw API shape (if different) | `modules/<m>/api/<aggregate>.dto.ts` |
 | Declare the module's routes | `modules/<m>/<module>.routes.ts` |
 | HTTP client, session, storage | `platform/<area>/` |
 
@@ -93,6 +93,7 @@ Do not read the whole playbook. For each task, open only what is indicated:
 | Modal or overlay | `docs/playbook/conventions/routing.md` §4 |
 | Loading data | `docs/playbook/conventions/data.md` §3 |
 | Mutation | `docs/playbook/conventions/data.md` §4–5 |
+| Errors, 409 or response shape | `docs/playbook/conventions/http-contract.md` |
 | Shared component | `docs/playbook/conventions/architecture.md` §3, §7 |
 | Tests | `docs/playbook/conventions/testing.md` |
 | Doubts about shape | `docs/playbook/examples/module-projects.md` |
@@ -118,7 +119,8 @@ If the project does not vendor the playbook, remove this line and the context ma
 ## Routes
 
 - Tabs = real subroutes. The parent route loads the aggregate once.
-- Modal = query param `?modal<Entidad>=<id>`. Opening and closing is reflected in the URL.
+- View variation = query param `?view=<view>`; an unknown value is normalized to the default.
+- Modal = query param `?modal<Entity>=<id>`. Opening and closing is reflected in the URL.
 - Back closes the modal and changes tab.
 - Deep links must open the same state.
 

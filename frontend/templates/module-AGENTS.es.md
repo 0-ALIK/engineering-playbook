@@ -36,7 +36,7 @@ No hace falta leer el playbook completo ni el resto del módulo.
 ├── services/       # estado y reglas
 ├── adapters/       # si el módulo usa integraciones externas
 ├── models/
-├── api/
+├── api/            # *.api.ts y *.dto.ts
 ├── {{modulo}}.routes.ts
 └── index.ts
 ```
@@ -77,7 +77,7 @@ Reglas del módulo:
 
 | Operación | Endpoint |
 | --- | --- |
-| Listar | `GET {{/api/projects?page=&pageSize=}}` |
+| Listar | `GET {{/api/projects?page=&limit=}}` |
 | Detalle | `GET {{/api/projects/:id}}` |
 | Actualizar | `PATCH {{/api/projects/:id}}` |
 | Tareas | `GET {{/api/projects/:id/tasks}}` |

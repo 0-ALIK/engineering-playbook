@@ -34,13 +34,15 @@ src/
 │       │       └── task-detail-modal.widget.ts
 │       ├── services/
 │       │   ├── project.service.ts
-│       │   ├── task.service.ts
+│       │   └── task.service.ts
+│       ├── adapters/
 │       │   └── maps.adapter.ts
 │       ├── models/
 │       │   ├── project.model.ts
 │       │   └── task.model.ts
 │       ├── api/
 │       │   ├── project.api.ts
+│       │   ├── project.dto.ts
 │       │   └── task.api.ts
 │       ├── projects.routes.ts
 │       ├── index.ts
@@ -65,6 +67,7 @@ src/
   negocio, puede vivir en `modules/<m>/ui/components/`; al segundo módulo, se promueve a `src/ui/components/`.
 - `src/ui` es el design system: no conoce dominios, no importa `modules/`.
 - `platform/` no importa `modules/`.
+- Imports con alias: `@platform/*`, `@ui/*` y `@modules/<modulo>`. Dentro del módulo, rutas relativas.
 
 ## 3. Roles
 
@@ -76,8 +79,8 @@ src/
 | Service | `*.service.ts` | Negocio + estado del agregado | Estado reactivo, reglas, acciones, sincronización local | HTTP directo |
 | API | `*.api.ts` | Transporte | Llamar HTTP, mapear DTO → modelo, traducir errores | Guardar estado, decidir reglas |
 | Modelo | `*.model.ts` | Contrato de dominio | Tipos e interfaces | Decoradores de framework, lógica |
-| DTO | `*.dto.ts` | Forma cruda de la API | Existir solo si difiere del modelo | Usarse en widgets o páginas |
-| Adaptador | `*.adapter.ts` | Integración externa | Mapas, cámara, push, pagos, analytics | Reglas de negocio |
+| DTO | `api/*.dto.ts` | Forma cruda de la API | Existir solo si difiere del modelo | Importarse fuera de `api/` |
+| Adaptador | `adapters/*.adapter.ts` | Integración externa | Mapas, cámara, push, pagos, analytics | Reglas de negocio, estado del agregado |
 | Rutas | `*.routes.ts` | Composición de navegación | Declarar rutas, redirects y carga diferida | Lógica |
 
 ### Reglas de composición
@@ -134,8 +137,9 @@ Si un template crece, se extraen **widgets o componentes**, no se parte el archi
 
 Reglas:
 
-- Otro módulo importa solo desde `modules/<modulo>`.
-- Prohibido importar `modules/projects/ui/...`, `modules/projects/services/project.service`.
+- Otro módulo importa solo desde `@modules/<modulo>`.
+- Prohibido importar `@modules/projects/ui/...`, `@modules/projects/services/project.service`.
+  Se verifica con `grep -rE "from '@modules/[^/']+/" src`.
 - Dos módulos que necesitan compartir estado se coordinan en la página que los compone o mediante un
   service de `platform/`. No se importan services internos ni se duplica el estado.
 - Un módulo no conoce la ruta interna de otro: recibe un path o navega por nombre de ruta.
@@ -145,7 +149,7 @@ Reglas:
 | Pieza | Vive en el módulo | Sube a |
 | --- | --- | --- |
 | Componente sin negocio usado por 2+ módulos | `ui/components/` del módulo | `src/ui/components/` |
-| Adaptador usado por 2+ módulos | `services/*.adapter.ts` | `platform/<área>/` |
+| Adaptador usado por 2+ módulos | `adapters/*.adapter.ts` | `platform/<área>/` |
 | Estado compartido por 2+ módulos | Service del módulo dueño | `platform/` o módulo propio |
 
 Promover implica borrar la copia original en el mismo PR. No quedan dos versiones.

@@ -52,7 +52,7 @@ Para crear un módulo, copiar `docs/playbook/templates/module-AGENTS.md` a
 ## Reglas duras
 
 1. Un cambio toca **un módulo**. Si necesita dos, se parte.
-2. Entre módulos se importa **solo** `modules/<modulo>` (su `index.ts`).
+2. Entre módulos se importa **solo** `@modules/<modulo>` (su `index.ts`).
 3. Una **página** compone widgets y dispara el GET de su ruta. Sin reglas de negocio.
 4. Un **widget** ejecuta negocio y mutaciones. No es destino de ruta ni compone otros widgets.
 5. Un **componente** no conoce services de negocio: recibe datos y emite eventos.
@@ -72,9 +72,9 @@ Para crear un módulo, copiar `docs/playbook/templates/module-AGENTS.md` a
 | Un botón, input, badge reutilizable | `src/ui/components/<nombre>.component.ts` |
 | Llamar a la API | `modules/<m>/api/<agregado>.api.ts` |
 | Estado y reglas de un agregado | `modules/<m>/services/<agregado>.service.ts` |
-| Integración externa (mapas, cámara, push) | `modules/<m>/services/<sistema>.adapter.ts` |
+| Integración externa (mapas, cámara, push) | `modules/<m>/adapters/<sistema>.adapter.ts` |
 | Tipos de dominio | `modules/<m>/models/<agregado>.model.ts` |
-| Forma cruda de la API (si difiere) | `modules/<m>/models/<agregado>.dto.ts` |
+| Forma cruda de la API (si difiere) | `modules/<m>/api/<agregado>.dto.ts` |
 | Declarar rutas del módulo | `modules/<m>/<modulo>.routes.ts` |
 | Cliente HTTP, sesión, storage | `platform/<área>/` |
 
@@ -93,6 +93,7 @@ No leer el playbook completo. Para cada tarea, abrir solo lo indicado:
 | Modal u overlay | `docs/playbook/conventions/routing.md` §4 |
 | Cargar datos | `docs/playbook/conventions/data.md` §3 |
 | Mutación | `docs/playbook/conventions/data.md` §4–5 |
+| Errores, 409 o forma de respuesta | `docs/playbook/conventions/http-contract.md` |
 | Componente compartido | `docs/playbook/conventions/architecture.md` §3, §7 |
 | Tests | `docs/playbook/conventions/testing.md` |
 | Dudas de forma | `docs/playbook/examples/module-projects.md` |
@@ -118,6 +119,7 @@ Si el proyecto no vendoriza el playbook, quitar esta línea y el mapa de context
 ## Rutas
 
 - Tabs = subrutas reales. La ruta padre carga el agregado una vez.
+- Variación de vista = query param `?view=<vista>`; un valor desconocido se normaliza al default.
 - Modal = query param `?modal<Entidad>=<id>`. Abrir y cerrar se refleja en la URL.
 - El back cierra el modal y cambia de tab.
 - Links profundos deben abrir el mismo estado.

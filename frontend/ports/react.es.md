@@ -58,14 +58,14 @@ modules/projects/
 import { create } from 'zustand';
 import { projectApi } from '../api/project.api';
 import type { Project } from '../models/project.model';
-import { toAppError, type AppError } from '../../../platform/http/app-error';
+import { toAppError, type AppError } from '@platform/http/app-error';
 
 interface ProjectState {
   project: Project | null;
   loading: boolean;
   error: AppError | null;
   ensureLoaded: (id: string) => Promise<Project>;
-  rename: (id: string, name: string) => Promise<void>;
+  rename: (project: Project, name: string) => Promise<void>;
   reset: () => void;
 }
 
@@ -103,9 +103,16 @@ export const useProjectService = create<ProjectState>((set, get) => ({
     return request;
   },
 
-  async rename(id, name) {
-    const updated = await projectApi.update(id, { name });
-    set({ project: updated });          // respuesta canónica, sin GET
+  async rename(project, name) {
+    try {
+      const updated = await projectApi.update(project.id, { name, version: project.version });
+      set({ project: updated });          // respuesta canónica, sin GET
+    } catch (error) {
+      const appError = toAppError<Project>(error);
+      if (appError.status === 409 && appError.current) set({ project: appError.current });
+      else if (appError.status === 409) set({ project: await projectApi.getById(project.id) });
+      set({ error: appError });
+    }
   },
 
   reset() {
@@ -176,7 +183,7 @@ export function ProjectHeaderWidget({ project }: { project: Project }) {
   async function onRename(name: string) {
     setSaving(true);
     try {
-      await rename(project.id, name);
+      await rename(project, name);
     } finally {
       setSaving(false);
     }
@@ -212,16 +219,18 @@ Sin store, sin API, sin reglas.
 
 ```ts
 // api/project.api.ts
-import { http } from '../../../platform/http/client';
+import { http } from '@platform/http/client';
+import { toAppError } from '@platform/http/app-error';
 import type { Project } from '../models/project.model';
-import type { ProjectDto } from '../models/project.dto';
+import type { ProjectDto } from './project.dto';
 
 function toProject(dto: ProjectDto): Project {
   return {
     id: dto.id,
     name: dto.name,
     status: dto.status,
-    updatedAt: new Date(dto.updated_at),
+    version: dto.version,
+    updatedAt: new Date(dto.updatedAt),
   };
 }
 
@@ -229,8 +238,12 @@ export const projectApi = {
   async getById(id: string): Promise<Project> {
     return toProject(await http.get<ProjectDto>(`/api/projects/${id}`));
   },
-  async update(id: string, input: { name: string }): Promise<Project> {
-    return toProject(await http.patch<ProjectDto>(`/api/projects/${id}`, input));
+  async update(id: string, input: { name: string; version: number }): Promise<Project> {
+    try {
+      return toProject(await http.patch<ProjectDto>(`/api/projects/${id}`, input));
+    } catch (error) {
+      throw toAppError(error, toProject);   // 409: error.current ya es un Project
+    }
   },
 };
 ```

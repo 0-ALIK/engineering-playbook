@@ -14,6 +14,7 @@ Componente ◄── estado ◄── Service ◄── Api ◄── HTTP
 - `services/` guarda el estado y aplica reglas.
 - `widgets/` ejecutan acciones; `components/` solo muestran y emiten.
 - Una página dispara la carga inicial de su ruta.
+- La forma de respuestas, errores y paginación la fija [http-contract.md](http-contract.es.md).
 
 ## 2. Estado
 
@@ -24,7 +25,7 @@ interface ProjectsState {
   items: Project[];
   selected: Project | null;
   page: number;
-  pageSize: number;
+  limit: number;
   total: number;
   loaded: boolean;
   loading: boolean;
@@ -48,7 +49,7 @@ Reglas:
 
 | Regla | Implementación |
 | --- | --- |
-| Paginación por defecto | Listas y tablas piden `page`/`pageSize`. Infinite scroll solo en selectores, autocompletados y casos donde mejore la UX |
+| Paginación por defecto | Listas y tablas piden `page`/`limit` (ver `http-contract.md` §3). Infinite scroll solo en selectores, autocompletados y casos donde mejore la UX |
 | Lazy loading de catálogos | El widget del selector dispara la carga al abrirse, no la página al montar |
 | Sin peticiones redundantes | El service expone `loaded` e `inFlight`; si ya cargó o hay una promesa en vuelo para ese recurso, la reutiliza |
 | Estado local como fuente de verdad | La UI lee el estado del service; no vuelve a pedir lo que ya tiene |
@@ -76,7 +77,8 @@ Después de una mutación exitosa **no se hace GET**. Se actualiza el estado con
 | `POST` | Insertar el modelo devuelto por la API |
 | `PUT` / `PATCH` | Reemplazar el modelo por id con la respuesta |
 | `DELETE` | Quitar el modelo por id |
-| Error | No tocar la colección; setear `error` |
+| Conflicto (409) | Reemplazar el modelo por id con `error.current` |
+| Otro error | No tocar la colección; setear `error` |
 
 Reglas:
 
@@ -86,8 +88,8 @@ Reglas:
   corresponde según el orden vigente. No se reordena toda la colección.
 - **Sin actualización optimista por defecto.** Si se usa, se reconcilia con la respuesta y se revierte
   ante error; se documenta en el módulo.
-- **Errores de negocio no revierten la UI.** Si la API devuelve 409, se actualiza el modelo con el estado
-  del servidor y se informa.
+- **Un conflicto usa el estado del servidor.** Ante un 409 se reemplaza la copia local con
+  `error.current` (ver `http-contract.md` §5) y se informa al usuario. No se reintenta la mutación sola.
 
 ## 5. Refetch permitido
 
@@ -95,7 +97,7 @@ Solo en estos casos, y siempre desde una acción explícita del service:
 
 1. El dato no está en el estado local.
 2. El usuario pide actualizar.
-3. La API responde 409 y el estado local quedó inconsistente.
+3. La API responde 409 sin `current`: se recarga solo ese recurso.
 4. El dato está marcado como inválido por una regla del módulo (por ejemplo, cambió de estado en otra
    pantalla y se decidió invalidar).
 
@@ -104,12 +106,11 @@ dentro de un `effect`.
 
 ## 6. Errores
 
-- `api/` traduce el error HTTP a un `AppError` con `code`, `message` y `status`.
-- 401 → `platform/security` cierra sesión y redirige.
-- 403 → el widget muestra "sin permiso"; no se reintenta.
-- 404 en un recurso de la ruta → estado "no encontrado" de la página.
-- 409 → reconciliar con la respuesta o pedir al usuario recargar.
-- 5xx → estado de error; sin reintentos automáticos.
+- `api/` traduce el cuerpo de error a un `AppError` con `code`, `message`, `status`, `details` y
+  `current` (ya mapeado a modelo con el mapper del recurso). Nunca decide por `message`.
+- La reacción por status es la tabla de `http-contract.md` §4.
+- 401 lo resuelve `platform/security`; ningún widget lo maneja.
+- 404 en el recurso de la ruta se muestra como estado "no encontrado" de la página.
 
 ## 7. Paginación, filtros y orden
 

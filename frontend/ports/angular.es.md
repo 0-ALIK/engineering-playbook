@@ -110,7 +110,7 @@ export class ProjectHeaderWidget {
   async rename(name: string): Promise<void> {
     this.saving.set(true);
     try {
-      await this.projectService.rename(this.project().id, name);
+      await this.projectService.rename(this.project(), name);
     } finally {
       this.saving.set(false);
     }
@@ -149,7 +149,7 @@ Sin `inject` de services de negocio. El estado es solo de UI.
 import { Injectable, signal } from '@angular/core';
 import { ProjectApi } from '../api/project.api';
 import type { Project } from '../models/project.model';
-import { toAppError, type AppError } from '../../../platform/http/app-error';
+import { toAppError, type AppError } from '@platform/http/app-error';
 
 @Injectable({ providedIn: 'root' })
 export class ProjectService {
@@ -176,9 +176,15 @@ export class ProjectService {
     return request;
   }
 
-  async rename(id: string, name: string): Promise<void> {
-    const updated = await this.api.update(id, { name });
-    this._project.set(updated);
+  async rename(project: Project, name: string): Promise<void> {
+    try {
+      this._project.set(await this.api.update(project.id, { name, version: project.version }));
+    } catch (error) {
+      const appError = toAppError<Project>(error);
+      if (appError.status === 409 && appError.current) this._project.set(appError.current);
+      else if (appError.status === 409) await this.fetch(project.id);
+      this._error.set(appError);
+    }
   }
 
   reset(): void {
@@ -212,15 +218,17 @@ export class ProjectService {
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
+import { toAppError } from '@platform/http/app-error';
 import type { Project } from '../models/project.model';
-import type { ProjectDto } from '../models/project.dto';
+import type { ProjectDto } from './project.dto';
 
 function toProject(dto: ProjectDto): Project {
   return {
     id: dto.id,
     name: dto.name,
     status: dto.status,
-    updatedAt: new Date(dto.updated_at),
+    version: dto.version,
+    updatedAt: new Date(dto.updatedAt),
   };
 }
 
@@ -233,11 +241,15 @@ export class ProjectApi {
     return toProject(dto);
   }
 
-  async update(id: string, input: { name: string }): Promise<Project> {
-    const dto = await firstValueFrom(
-      this.http.patch<ProjectDto>(`/api/projects/${id}`, input),
-    );
-    return toProject(dto);
+  async update(id: string, input: { name: string; version: number }): Promise<Project> {
+    try {
+      const dto = await firstValueFrom(
+        this.http.patch<ProjectDto>(`/api/projects/${id}`, input),
+      );
+      return toProject(dto);
+    } catch (error) {
+      throw toAppError(error, toProject);   // 409: error.current ya es un Project
+    }
   }
 }
 ```
