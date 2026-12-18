@@ -1,9 +1,9 @@
-﻿[CmdletBinding()]
+﻿[CmdletBinding(DefaultParameterSetName = 'Sync')]
 param(
   [Parameter(Mandatory = $true)]
   [string]$Target,
 
-  [Parameter(Mandatory = $true)]
+  [Parameter(Mandatory = $true, ParameterSetName = 'Sync')]
   [ValidateSet('nestjs', 'go', 'angular', 'react', 'react-native')]
   [string]$Stack,
 
@@ -12,7 +12,16 @@ param(
 
   [string]$PlaybookRoot = '',
 
+  [Parameter(ParameterSetName = 'Sync')]
   [switch]$Init,
+
+  # Copia las plantillas MCP (solo nestjs). Por defecto no se copian.
+  [Parameter(ParameterSetName = 'Sync')]
+  [switch]$Mcp,
+
+  # Crea solo el AGENTS.md raíz de un monorepo; cada parte se sincroniza aparte.
+  [Parameter(Mandatory = $true, ParameterSetName = 'Monorepo')]
+  [switch]$InitMonorepo,
 
   [switch]$Force
 )
@@ -34,6 +43,38 @@ if (-not (Test-Path -LiteralPath $PlaybookRoot)) {
   throw "No existe el playbook en $PlaybookRoot"
 }
 $PlaybookRoot = (Resolve-Path -LiteralPath $PlaybookRoot).Path
+
+function Write-PlaceholderWarning {
+  param([Parameter(Mandatory = $true)][string]$Path)
+  if (-not (Test-Path -LiteralPath $Path)) { return }
+  $pending = Select-String -Path $Path -Pattern '\{\{' -Encoding UTF8
+  if ($pending) {
+    if ($Lang -eq 'es') { Write-Warning 'AGENTS.md tiene placeholders sin completar:' }
+    else { Write-Warning 'AGENTS.md has unfilled placeholders:' }
+    $pending | ForEach-Object { Write-Warning ("  line {0}: {1}" -f $_.LineNumber, $_.Line.Trim()) }
+  }
+}
+
+if ($InitMonorepo) {
+  $MonorepoTemplate = Join-Path $PlaybookRoot "templates/AGENTS.monorepo.$Lang.md"
+  if (-not (Test-Path -LiteralPath $MonorepoTemplate)) { throw "No existe $MonorepoTemplate" }
+  if (-not (Test-Path -LiteralPath $Target)) {
+    New-Item -ItemType Directory -Path $Target -Force | Out-Null
+  }
+  $RootAgents = Join-Path (Resolve-Path -LiteralPath $Target).Path 'AGENTS.md'
+  if ((Test-Path -LiteralPath $RootAgents) -and -not $Force) {
+    throw "AGENTS.md ya existe en $Target; usar -Force para reemplazarlo."
+  }
+  $content = [System.IO.File]::ReadAllText($MonorepoTemplate, [System.Text.Encoding]::UTF8)
+  [System.IO.File]::WriteAllText($RootAgents, $content, $Utf8NoBom)
+  if ($Lang -eq 'es') {
+    Write-Host "AGENTS.md de monorepo creado en $Target. Sincronizar cada parte con -Target <parte> -Stack <stack> -Init." -ForegroundColor Yellow
+  } else {
+    Write-Host "Monorepo AGENTS.md created in $Target. Sync each part with -Target <part> -Stack <stack> -Init." -ForegroundColor Yellow
+  }
+  Write-PlaceholderWarning -Path $RootAgents
+  return
+}
 
 $SideByStack = @{
   'nestjs'       = 'backend'
@@ -87,6 +128,13 @@ $PortsDest = Join-Path $DocsRoot 'ports'
 $ExamplesDest = Join-Path $DocsRoot 'examples'
 $TemplatesDest = Join-Path $DocsRoot 'templates'
 
+$PrevCommit = ''
+$VersionPath = Join-Path $DocsRoot 'VERSION.md'
+if (Test-Path -LiteralPath $VersionPath) {
+  $match = Select-String -Path $VersionPath -Pattern '^- Commit: (.+)$' -Encoding UTF8 | Select-Object -First 1
+  if ($match) { $PrevCommit = $match.Matches[0].Groups[1].Value.Trim() }
+}
+
 foreach ($dir in @($ConventionsDest, $PortsDest, $ExamplesDest, $TemplatesDest)) {
   if (Test-Path -LiteralPath $dir) {
     Remove-Item -LiteralPath $dir -Recurse -Force
@@ -110,6 +158,21 @@ Copy-LangDocs -SourceDir (Join-Path $SideDir 'conventions') -DestinationDir $Con
 Copy-Item -LiteralPath (Join-Path $SideDir "ports/$Stack.$Lang.md") -Destination (Join-Path $PortsDest "$Stack.md") -Force
 Copy-Item -LiteralPath (Join-Path $SideDir "examples/$Example.$Lang.md") -Destination (Join-Path $ExamplesDest "$Example.md") -Force
 Copy-Item -LiteralPath (Join-Path $SideDir "templates/$ModuleTemplate.$Lang.md") -Destination (Join-Path $TemplatesDest 'module-AGENTS.md') -Force
+
+if ($Mcp) {
+  if ($Stack -eq 'nestjs') {
+    Get-ChildItem -LiteralPath (Join-Path $SideDir 'templates') -File -Filter "mcp-*.$Lang.md" | ForEach-Object {
+      $destName = $_.Name -replace "\.$Lang\.md$", '.md'
+      Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $TemplatesDest $destName) -Force
+    }
+  } elseif ($Stack -eq 'go') {
+    if ($Lang -eq 'es') { Write-Warning 'Las plantillas MCP son TypeScript; en Go seguir docs/playbook/ports/go.md §13.' }
+    else { Write-Warning 'MCP templates are TypeScript; in Go follow docs/playbook/ports/go.md §13.' }
+  } else {
+    if ($Lang -eq 'es') { Write-Warning 'MCP solo aplica a backend; se ignora -Mcp.' }
+    else { Write-Warning 'MCP only applies to backend; -Mcp is ignored.' }
+  }
+}
 
 # Los documentos se copian sin el sufijo de idioma; los links internos también.
 Get-ChildItem -LiteralPath $DocsRoot -Recurse -File -Filter '*.md' | ForEach-Object {
@@ -136,7 +199,6 @@ $Date = Get-Date -Format 'yyyy-MM-dd'
 if ($Lang -eq 'es') {
   $Text = @{
     AgentsCreated = "AGENTS.md creado desde $Side/templates/$AgentTemplate.es.md. Completar los {{placeholders}}."
-    Placeholders  = 'AGENTS.md tiene placeholders sin completar:'
     NoAgents      = 'No existe AGENTS.md. Usar -Init para crearlo desde la plantilla.'
     Synced        = "Playbook $Side sincronizado en $DocsRoot (stack: $Stack, idioma: $Lang)."
   }
@@ -157,7 +219,6 @@ playbook. Si hay cambios locales en estos archivos, se pierden en la próxima si
 } else {
   $Text = @{
     AgentsCreated = "AGENTS.md created from $Side/templates/$AgentTemplate.en.md. Fill in the {{placeholders}}."
-    Placeholders  = 'AGENTS.md has unfilled placeholders:'
     NoAgents      = 'AGENTS.md not found. Use -Init to create it from the template.'
     Synced        = "Playbook $Side synced to $DocsRoot (stack: $Stack, language: $Lang)."
   }
@@ -193,11 +254,28 @@ if ($Init -and ((-not $agentsExists) -or $Force)) {
   Write-Warning $Text.NoAgents
 }
 
-if (Test-Path -LiteralPath $AgentsPath) {
-  $pending = Select-String -Path $AgentsPath -Pattern '\{\{' -Encoding UTF8
-  if ($pending) {
-    Write-Warning $Text.Placeholders
-    $pending | ForEach-Object { Write-Warning ("  line {0}: {1}" -f $_.LineNumber, $_.Line.Trim()) }
+Write-PlaceholderWarning -Path $AgentsPath
+
+# Novedades del playbook desde la sincronización anterior: líneas agregadas a CHANGELOG.md.
+if ($PrevCommit -and $PrevCommit -ne 'uncommitted' -and $PrevCommit -ne $Commit) {
+  $changes = $null
+  try { $changes = git -C $PlaybookRoot diff --unified=0 $PrevCommit HEAD -- CHANGELOG.md 2>$null } catch { $changes = $null }
+  if ($LASTEXITCODE -ne 0 -or $null -eq $changes) {
+    if ($LASTEXITCODE -ne 0) {
+      if ($Lang -eq 'es') { Write-Warning "No se pudo comparar con $PrevCommit; revisar CHANGELOG.md a mano." }
+      else { Write-Warning "Could not compare with $PrevCommit; review CHANGELOG.md by hand." }
+    }
+  } else {
+    $added = @($changes | Where-Object { $_ -match '^\+' -and $_ -notmatch '^\+\+\+' } | ForEach-Object { $_.Substring(1) })
+    if ($added.Count -gt 0) {
+      if ($Lang -eq 'es') { Write-Host "Cambios del playbook desde $PrevCommit (CHANGELOG.md):" -ForegroundColor Cyan }
+      else { Write-Host "Playbook changes since $PrevCommit (CHANGELOG.md):" -ForegroundColor Cyan }
+      $added | ForEach-Object { Write-Host $_ }
+      if ($added -match 'BREAKING') {
+        if ($Lang -eq 'es') { Write-Warning 'Hay cambios BREAKING; revisar código y AGENTS.md del proyecto.' }
+        else { Write-Warning "There are BREAKING changes; review the project's code and AGENTS.md." }
+      }
+    }
   }
 }
 

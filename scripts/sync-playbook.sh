@@ -3,12 +3,14 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Uso: sync-playbook.sh --target <ruta> --stack <nestjs|go|angular|react|react-native> [--lang es|en] [--init] [--force] [--playbook <ruta>]
+Uso: sync-playbook.sh --target <ruta> --stack <nestjs|go|angular|react|react-native> [--lang es|en] [--init] [--mcp] [--force] [--playbook <ruta>]
+     sync-playbook.sh --target <ruta> --init-monorepo [--lang es|en] [--force] [--playbook <ruta>]
 
 Copia base común + convenciones del lado, el port del stack, un ejemplo y la plantilla de módulo
 a <ruta>/docs/playbook.
 El idioma por defecto es es. Con --init crea AGENTS.md desde la plantilla del lado si no existe.
-Con --init --force la reemplaza.
+Con --init --force la reemplaza. Con --mcp copia también las plantillas MCP (solo nestjs).
+Con --init-monorepo crea solo el AGENTS.md raíz de un monorepo; cada parte se sincroniza aparte.
 
 Lados: nestjs, go -> backend; angular, react, react-native -> frontend.
 EOF
@@ -19,6 +21,8 @@ STACK=""
 PLAYBOOK_LANG="es"
 INIT="false"
 FORCE="false"
+MCP="false"
+MONOREPO="false"
 PLAYBOOK_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 while [[ $# -gt 0 ]]; do
@@ -29,20 +33,56 @@ while [[ $# -gt 0 ]]; do
     --playbook) PLAYBOOK_ROOT="${2:-}"; shift 2 ;;
     --init) INIT="true"; shift ;;
     --force) FORCE="true"; shift ;;
+    --mcp) MCP="true"; shift ;;
+    --init-monorepo) MONOREPO="true"; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Opción desconocida: $1" >&2; usage; exit 1 ;;
   esac
 done
 
-if [[ -z "$TARGET" || -z "$STACK" ]]; then
-  usage
-  exit 1
-fi
-
 case "$PLAYBOOK_LANG" in
   es|en) ;;
   *) echo "Idioma inválido: $PLAYBOOK_LANG (usar es o en)" >&2; exit 1 ;;
 esac
+
+warn_placeholders() {
+  local file="$1"
+  if [[ -f "$file" ]] && grep -q '{{' "$file"; then
+    if [[ "$PLAYBOOK_LANG" == "es" ]]; then
+      echo "ADVERTENCIA: AGENTS.md tiene placeholders sin completar:" >&2
+    else
+      echo "WARNING: AGENTS.md has unfilled placeholders:" >&2
+    fi
+    grep -n '{{' "$file" >&2 || true
+  fi
+}
+
+if [[ "$MONOREPO" == "true" ]]; then
+  if [[ -z "$TARGET" || -n "$STACK" || "$INIT" == "true" || "$MCP" == "true" ]]; then
+    echo "--init-monorepo solo acepta --target, --lang, --force y --playbook" >&2
+    exit 1
+  fi
+  MONOREPO_TEMPLATE="$PLAYBOOK_ROOT/templates/AGENTS.monorepo.$PLAYBOOK_LANG.md"
+  [[ -f "$MONOREPO_TEMPLATE" ]] || { echo "No existe $MONOREPO_TEMPLATE" >&2; exit 1; }
+  mkdir -p "$TARGET"
+  if [[ -f "$TARGET/AGENTS.md" && "$FORCE" != "true" ]]; then
+    echo "AGENTS.md ya existe en $TARGET; usar --force para reemplazarlo." >&2
+    exit 1
+  fi
+  cp "$MONOREPO_TEMPLATE" "$TARGET/AGENTS.md"
+  if [[ "$PLAYBOOK_LANG" == "es" ]]; then
+    echo "AGENTS.md de monorepo creado en $TARGET. Sincronizar cada parte con --target <parte> --stack <stack> --init."
+  else
+    echo "Monorepo AGENTS.md created in $TARGET. Sync each part with --target <part> --stack <stack> --init."
+  fi
+  warn_placeholders "$TARGET/AGENTS.md"
+  exit 0
+fi
+
+if [[ -z "$TARGET" || -z "$STACK" ]]; then
+  usage
+  exit 1
+fi
 
 case "$STACK" in
   nestjs) SIDE="backend"; EXAMPLE="module-posts" ;;
@@ -87,6 +127,10 @@ done
 mkdir -p "$TARGET"
 TARGET="$(cd "$TARGET" && pwd)"
 DOCS="$TARGET/docs/playbook"
+PREV_COMMIT=""
+if [[ -f "$DOCS/VERSION.md" ]]; then
+  PREV_COMMIT="$(sed -n 's/^- Commit: //p' "$DOCS/VERSION.md" | tr -d '\r' | head -n 1)"
+fi
 
 rm -rf "$DOCS/conventions" "$DOCS/ports" "$DOCS/examples" "$DOCS/templates"
 mkdir -p "$DOCS/conventions" "$DOCS/ports" "$DOCS/examples" "$DOCS/templates"
@@ -106,6 +150,26 @@ copy_lang_docs "$PLAYBOOK_ROOT/$SIDE/conventions" "$DOCS/conventions"
 cp "$PLAYBOOK_ROOT/$SIDE/ports/$STACK.$PLAYBOOK_LANG.md" "$DOCS/ports/$STACK.md"
 cp "$PLAYBOOK_ROOT/$SIDE/examples/$EXAMPLE.$PLAYBOOK_LANG.md" "$DOCS/examples/$EXAMPLE.md"
 cp "$PLAYBOOK_ROOT/$SIDE/templates/$MODULE_TEMPLATE.$PLAYBOOK_LANG.md" "$DOCS/templates/module-AGENTS.md"
+
+if [[ "$MCP" == "true" ]]; then
+  if [[ "$STACK" == "nestjs" ]]; then
+    for file in "$PLAYBOOK_ROOT/$SIDE/templates"/mcp-*."$PLAYBOOK_LANG".md; do
+      cp "$file" "$DOCS/templates/$(basename "$file" ".$PLAYBOOK_LANG.md").md"
+    done
+  elif [[ "$STACK" == "go" ]]; then
+    if [[ "$PLAYBOOK_LANG" == "es" ]]; then
+      echo "ADVERTENCIA: las plantillas MCP son TypeScript; en Go seguir docs/playbook/ports/go.md §13." >&2
+    else
+      echo "WARNING: MCP templates are TypeScript; in Go follow docs/playbook/ports/go.md §13." >&2
+    fi
+  else
+    if [[ "$PLAYBOOK_LANG" == "es" ]]; then
+      echo "ADVERTENCIA: MCP solo aplica a backend; se ignora --mcp." >&2
+    else
+      echo "WARNING: MCP only applies to backend; --mcp is ignored." >&2
+    fi
+  fi
+fi
 
 # Los documentos se copian sin el sufijo de idioma; los links internos también.
 while IFS= read -r -d '' file; do
@@ -174,13 +238,34 @@ if [[ ! -f "$TARGET/AGENTS.md" || ( "$INIT" == "true" && "$FORCE" == "true" ) ]]
   fi
 fi
 
-if [[ -f "$TARGET/AGENTS.md" ]] && grep -q '{{' "$TARGET/AGENTS.md"; then
-  if [[ "$PLAYBOOK_LANG" == "es" ]]; then
-    echo "ADVERTENCIA: AGENTS.md tiene placeholders sin completar:" >&2
+warn_placeholders "$TARGET/AGENTS.md"
+
+# Novedades del playbook desde la sincronización anterior: líneas agregadas a CHANGELOG.md.
+if [[ -n "$PREV_COMMIT" && "$PREV_COMMIT" != "uncommitted" && "$PREV_COMMIT" != "$COMMIT" ]]; then
+  if CHANGES="$(git -C "$PLAYBOOK_ROOT" diff --unified=0 "$PREV_COMMIT" HEAD -- CHANGELOG.md 2>/dev/null)"; then
+    ADDED="$(printf '%s\n' "$CHANGES" | grep '^+' | grep -v '^+++' | sed 's/^+//' || true)"
+    if [[ -n "$ADDED" ]]; then
+      if [[ "$PLAYBOOK_LANG" == "es" ]]; then
+        echo "Cambios del playbook desde $PREV_COMMIT (CHANGELOG.md):"
+      else
+        echo "Playbook changes since $PREV_COMMIT (CHANGELOG.md):"
+      fi
+      printf '%s\n' "$ADDED"
+      if printf '%s\n' "$ADDED" | grep -q 'BREAKING'; then
+        if [[ "$PLAYBOOK_LANG" == "es" ]]; then
+          echo "ADVERTENCIA: hay cambios BREAKING; revisar código y AGENTS.md del proyecto." >&2
+        else
+          echo "WARNING: there are BREAKING changes; review the project's code and AGENTS.md." >&2
+        fi
+      fi
+    fi
   else
-    echo "WARNING: AGENTS.md has unfilled placeholders:" >&2
+    if [[ "$PLAYBOOK_LANG" == "es" ]]; then
+      echo "ADVERTENCIA: no se pudo comparar con $PREV_COMMIT; revisar CHANGELOG.md a mano." >&2
+    else
+      echo "WARNING: could not compare with $PREV_COMMIT; review CHANGELOG.md by hand." >&2
+    fi
   fi
-  grep -n '{{' "$TARGET/AGENTS.md" >&2 || true
 fi
 
 if [[ "$PLAYBOOK_LANG" == "es" ]]; then

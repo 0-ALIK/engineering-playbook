@@ -183,7 +183,7 @@ export const projectsMcp = {
 MCP feeds an LLM: output is context and is paid in tokens.
 
 - Summary by default; explicit `detail: 'full'`.
-- Lists paginated with the API's `page`/`limit` (`http-contract.en.md` §3): default 20, maximum 100.
+- Lists paginated with the API's `page`/`limit` (`http-contract.md` §3): default 20, maximum 100.
 - ISO 8601 dates, stable IDs, closed enums.
 - No internal fields, binaries, HTML or decorative Markdown.
 - Long texts truncated with `truncated: true`.

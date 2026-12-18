@@ -52,6 +52,13 @@ La métrica principal no es cuántas capas existen, sino **cuánto contexto nece
 | [frontend/ports/react.md](frontend/ports/react.es.md) | Traducción a React | El proyecto usa React |
 | [frontend/ports/react-native.md](frontend/ports/react-native.es.md) | Traducción a React Native | El proyecto es mobile con React Native |
 
+### Raíz
+
+| Documento | Qué define | Leer cuando |
+| --- | --- | --- |
+| [templates/AGENTS.monorepo.md](templates/AGENTS.monorepo.es.md) | Plantilla de `AGENTS.md` raíz de un monorepo | Un repo tiene backend y frontend |
+| [CHANGELOG.md](CHANGELOG.md) | Cambios que afectan a proyectos ya vendorizados | Se resincroniza un proyecto |
+
 Cada documento tiene una contraparte inglesa con el mismo nombre y sufijo `.en.md`
 (`architecture.es.md` / `architecture.en.md`). Las tablas enlazan la versión española; el contenido
 y la composición de ambas versiones son equivalentes.
@@ -67,13 +74,14 @@ y la composición de ambas versiones son equivalentes.
    ├── modules/
    ├── platform/
    ├── main.ts
-   └── mcp.ts
+   └── mcp.ts      # solo si el proyecto expone MCP
    ```
 
-2. Vendorizar. El script crea `AGENTS.md` si no existe, copia base + backend y sella la versión:
+2. Vendorizar. El script crea `AGENTS.md` si no existe, copia base + backend y sella la versión.
+   `-Mcp` agrega las plantillas de tool, resource y prompt; sin esa opción no se copian:
 
    ```powershell
-   powershell -File <playbook>\scripts\sync-playbook.ps1 -Target <proyecto> -Stack nestjs -Lang es -Init
+   powershell -File <playbook>\scripts\sync-playbook.ps1 -Target <proyecto> -Stack nestjs -Lang es -Init -Mcp
    ```
 
 3. Completar los `{{placeholders}}` de `AGENTS.md`.
@@ -107,7 +115,7 @@ Cada app vendoriza su propio lado. No se mezclan convenciones en un solo `docs/`
 
 ```text
 repo/
-├── AGENTS.md                  # manual: describe el repo y apunta a cada app
+├── AGENTS.md                  # plantilla de monorepo: partes, comandos y mapa a cada app
 ├── backend/
 │   ├── AGENTS.md              # generado
 │   └── docs/playbook/         # base + backend
@@ -116,7 +124,14 @@ repo/
     └── docs/playbook/         # base + frontend
 ```
 
-Se corre el script una vez por app, desde la raíz de cada una.
+El `AGENTS.md` raíz se crea una vez con `-InitMonorepo` (`--init-monorepo` en bash), que solo copia la
+plantilla. Después se corre el script una vez por app, con `-Target` apuntando a cada una:
+
+```bash
+bash <playbook>/scripts/sync-playbook.sh --target ~/repo --init-monorepo
+bash <playbook>/scripts/sync-playbook.sh --target ~/repo/backend --stack nestjs --init
+bash <playbook>/scripts/sync-playbook.sh --target ~/repo/frontend --stack react --init
+```
 
 ## Cómo lo consumen los agentes
 
@@ -147,7 +162,8 @@ docs/playbook/
 ├── ports/<stack>.md        # solo el stack del proyecto
 ├── examples/<ejemplo>.md   # el ejemplo del lado
 └── templates/
-    └── module-AGENTS.md    # plantilla para el AGENTS.md de cada módulo
+    ├── module-AGENTS.md    # plantilla para el AGENTS.md de cada módulo
+    └── mcp-*.md            # solo con -Mcp / --mcp
 ```
 
 Desde el repositorio del playbook:
@@ -167,6 +183,11 @@ También reescribe los links internos para que apunten a los archivos sin sufijo
 `templates/module-AGENTS.<idioma>.md` como `templates/module-AGENTS.md` y escribe `VERSION.md`
 con el idioma y avisa si `AGENTS.md` conserva `{{placeholders}}`.
 
+Al resincronizar, el script lee el commit de `VERSION.md` y muestra las líneas agregadas a
+[CHANGELOG.md](CHANGELOG.md) desde ese commit. Si alguna dice `BREAKING`, avisa: hay que revisar el
+código o el `AGENTS.md` del proyecto. `-Mcp`/`--mcp` copia las plantillas MCP solo con `nestjs`; con
+`go` avisa y remite a `ports/go.md` §13.
+
 No se copia el `AGENTS.md` de este repositorio (son reglas para editar el playbook), ni los ports de
 otros stacks, ni ejemplos de otro lado. El playbook vendorizado no se edita a mano: se resincroniza.
 
@@ -177,4 +198,13 @@ interprete bien los acentos.
 
 ## Reglas del playbook
 
-Las reglas para editar este repositorio están en [AGENTS.md](AGENTS.md).
+Las reglas para editar este repositorio están en [AGENTS.md](AGENTS.md). Antes de commitear se corre
+el check, que verifica paridad ES/EN, links, referencias `§`, límites de plantillas y voseo:
+
+```bash
+bash scripts/check-playbook.sh
+```
+
+```powershell
+powershell -File scripts\check-playbook.ps1
+```

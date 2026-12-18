@@ -14,7 +14,7 @@ Componente ◄── estado ◄── Service ◄── Api ◄── HTTP
 - `services/` guarda el estado y aplica reglas.
 - `widgets/` ejecutan acciones; `components/` solo muestran y emiten.
 - Una página dispara la carga inicial de su ruta.
-- La forma de respuestas, errores y paginación la fija [http-contract.md](http-contract.es.md).
+- La forma de respuestas, errores y paginación la fija `http-contract.md`.
 
 ## 2. Estado
 

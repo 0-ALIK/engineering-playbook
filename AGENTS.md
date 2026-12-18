@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Este repositorio contiene **documentación**: un playbook de convenciones para proyectos nuevos.
-No hay código de aplicación; `scripts/` solo contiene tooling de sincronización.
+No hay código de aplicación; `scripts/` solo contiene tooling de sincronización y verificación.
 
 ## Reglas para trabajar acá
 
@@ -14,7 +14,8 @@ No hay código de aplicación; `scripts/` solo contiene tooling de sincronizaci�
 6. Los ejemplos deben ser consistentes entre sí (mismos nombres, mismos sufijos, misma forma de comando).
 7. Al agregar un documento nuevo, actualizar la tabla de `README.md`.
 8. No agregar secciones "por completitud": cada sección debe responder a un problema real.
-9. Ningún documento de `base/`, `backend/` o `frontend/` queda en un solo idioma: siempre `.es.md` y `.en.md`.
+9. Ningún documento de `base/`, `backend/`, `frontend/` o `templates/` queda en un solo idioma: siempre `.es.md` y `.en.md`.
+10. Antes de commitear, `scripts/check-playbook` pasa sin errores.
 
 ## Estructura
 
@@ -60,12 +61,17 @@ frontend/
     ├── angular.{es,en}.md           # traducción a Angular
     ├── react.{es,en}.md             # traducción a React
     └── react-native.{es,en}.md      # traducción a React Native
+templates/
+└── AGENTS.monorepo.{es,en}.md   # plantilla raíz de monorepo (--init-monorepo)
 scripts/
 ├── sync-playbook.ps1        # vendoriza un lado y un idioma (Windows)
-└── sync-playbook.sh         # vendoriza un lado y un idioma (bash)
+├── sync-playbook.sh         # vendoriza un lado y un idioma (bash)
+├── check-playbook.ps1       # verifica paridad, links, referencias §, límites y voseo (Windows)
+└── check-playbook.sh        # ídem (bash)
+CHANGELOG.md                 # cambios que afectan a proyectos vendorizados
 ```
 
-`README.md` y `AGENTS.md` raíz son archivos meta y se mantienen solo en español.
+`README.md`, `AGENTS.md` y `CHANGELOG.md` raíz son archivos meta y se mantienen solo en español.
 
 ## Criterios de edición
 
@@ -78,6 +84,10 @@ scripts/
 - Correcciones de redacción o ejemplos: directas, en ambos idiomas.
 - Si un cambio en `base/` contradice una plantilla, se actualizan ambos en el mismo commit.
 - Un documento de un lado no referencia archivos del otro.
-- `scripts/sync-playbook.ps1` se guarda como UTF-8 **con BOM**: Windows PowerShell 5.1 lo necesita para leer los acentos.
+- Los `.ps1` de `scripts/` se guardan como UTF-8 **con BOM**: Windows PowerShell 5.1 lo necesita para leer los acentos.
+- Un cambio que obliga a un proyecto ya vendorizado a cambiar código o su `AGENTS.md` agrega una entrada
+  `BREAKING` en `CHANGELOG.md` en el mismo commit. Otros cambios de reglas se registran sin la marca.
+- Una referencia entre documentos de carpetas distintas va en código (`` `http-contract.md` §3 ``), no como
+  link: el link relativo no sobrevive a la vendorización.
 - Los archivos que escribe el script son UTF-8 sin BOM.
 - Los `{{placeholders}}` de las plantillas se mantienen: son intencionales.

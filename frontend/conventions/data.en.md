@@ -14,7 +14,7 @@ Component ◄── state ◄── Service ◄── Api ◄── HTTP
 - `services/` stores the state and applies rules.
 - `widgets/` execute actions; `components/` only display and emit.
 - A page triggers the initial load of its route.
-- The shape of responses, errors and pagination is set by [http-contract.md](http-contract.en.md).
+- The shape of responses, errors and pagination is set by `http-contract.md`.
 
 ## 2. State
 

@@ -4,7 +4,7 @@ TypeScript reference. If the project uses another language, the structure is kep
 
 ## 1. Base style
 
-- Mandatory suffixes: see `architecture.en.md` §4.1. Another language adapts them in its port.
+- Mandatory suffixes: see `architecture.md` §4.1. Another language adapts them in its port.
 - Files in `kebab-case` with role suffix: `create-post.command.ts`.
 - One file per responsibility, with a main symbol. Exception: `<aggregate>.events.ts` and
   `<aggregate>.errors.ts` group by aggregate.
@@ -73,9 +73,9 @@ export type CreatePostDto = z.infer<typeof createPostSchema>;
   and the stack's port defines the pipe and the global configuration.
 - The controller validates with the schema and passes the already validated type to the command/query.
 - The `req`/`res` are never passed inward.
-- The input never carries `userId`, `organizationId` or `role`: they come from the `actor` (see `architecture.en.md` §11).
+- The input never carries `userId`, `organizationId` or `role`: they come from the `actor` (see `architecture.md` §11).
 - The response is an output DTO built with an explicit mapper (`toPostResponse`), never the database
-  row (see `http-contract.en.md` §2).
+  row (see `http-contract.md` §2).
 
 ## 5. Commands and queries
 
@@ -115,7 +115,7 @@ export class PostNotFoundError extends AppError {
 
 - The domain throws; the edge translates. `platform/errors/http-status.ts` maps `kind → status`
   (`not_found` 404, `conflict` 409, `invalid` 422, `forbidden` 403) and builds the body of
-  `http-contract.en.md` §4. The domain does not know HTTP statuses and `platform/` does not know each module's `code`.
+  `http-contract.md` §4. The domain does not know HTTP statuses and `platform/` does not know each module's `code`.
 - HTTP codes are not used in the domain; `throw new Error('something went wrong')` is not used.
 - Expected errors: not logged as errors, returned. Unexpected errors: logged with context and a generic 500 is returned.
 - No `try/catch` that swallows the exception. If it is caught, something is done with it.
