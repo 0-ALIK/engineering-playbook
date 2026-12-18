@@ -249,8 +249,7 @@ export async function deleteImage(key: string): Promise<void> { … }
 - Library errors are translated into project errors.
 - Configuration is read from `platform/configuration`, never from `process.env` inside the adapter.
 - An adapter can move up to `platform/` when a second module uses it (see §3.1).
-- Adding a dependency requires justification in the PR: what problem it solves, what native alternative exists
-  and how much own code it replaces.
+- Adding a dependency follows `delivery.md` §5.
 
 ## 10. Repositories
 

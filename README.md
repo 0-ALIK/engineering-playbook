@@ -13,7 +13,7 @@ La métrica principal no es cuántas capas existen, sino **cuánto contexto nece
 | Documento | Qué define | Leer cuando |
 | --- | --- | --- |
 | [base/agents-first.md](base/agents-first.es.md) | Límites entre módulos, contratos, naming, presupuesto de contexto, trabajo en paralelo | Se trabaja con agentes o en paralelo |
-| [base/delivery.md](base/delivery.es.md) | Ramas, commits, PRs, contratos y dependencias | Se integra un cambio |
+| [base/delivery.md](base/delivery.es.md) | Ramas, commits, PRs, contratos, dependencias y definición de terminado | Se integra o se cierra un cambio |
 
 ### Backend
 
@@ -130,7 +130,8 @@ tarea lo pide.
 | L3 | Un ejemplo o port | Para copiar una forma concreta | 2–6k tokens |
 | L4 | Código y tests | Al implementar | variable |
 
-- El agente lee **como máximo tres archivos** antes de escribir código. Si no alcanza, pregunta.
+- Del playbook, el agente abre solo lo que indica el mapa de contexto para la tarea. Si la tarea no
+  está en el mapa o no alcanza, pregunta.
 - No se lee el playbook completo ni los ports de stacks que el proyecto no usa.
 - No hace falta RAG: la base por lado es chica, está indexada por sufijos y se navega con `grep` y
   links con anchor. RAG solo se justificaría con cientos de documentos o varios equipos.
@@ -174,12 +175,4 @@ interprete bien los acentos.
 
 ## Reglas del playbook
 
-- Todo en español neutro, salvo nombres de código.
-- Un archivo = un tema. No duplicar reglas entre documentos: se referencian.
-- Toda regla nueva debe ser verificable (se puede revisar en un PR) o se elimina.
-- Preferir tablas y ejemplos cortos sobre prosa.
-- Un documento de un lado no referencia archivos del otro: cada `docs/playbook` es autocontenido.
-- El español es la fuente: todo cambio se hace en el `.es.md` y se replica en el `.en.md` en el mismo commit.
-- Ambas versiones mantienen la misma composición: headings, orden, tablas y bloques de código.
-- `README.md` y `AGENTS.md` raíz son meta y se mantienen en español.
-- Si una convención deja de pagar su costo, se borra. Las convenciones no son un fin.
+Las reglas para editar este repositorio están en [AGENTS.md](AGENTS.md).

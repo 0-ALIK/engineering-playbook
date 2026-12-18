@@ -98,7 +98,7 @@ Do not read the whole playbook. For each task, open only what is indicated:
 | Doubts about shape | `docs/playbook/examples/module-projects.md` |
 | Framework rules | `docs/playbook/ports/{{port}}.md` |
 
-Rule: read at most three files before writing code. If the task is not in the table
+Rule: from the playbook, open only what this table points to. If the task is not in the table
 or the context is not enough, ask instead of reading everything. If the stack has no port, delete the
 "Framework rules" row.
 

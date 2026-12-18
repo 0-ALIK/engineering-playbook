@@ -152,13 +152,11 @@ export class PostNotFoundError extends AppError {
 
 En cualquier otro lugar: no se importa la librería, se importa el adaptador/función del proyecto.
 
-Reglas al agregar una dependencia:
+Al agregar una dependencia, además de `delivery.md` §5:
 
-1. Justificar en el PR qué reemplaza y qué alternativa nativa existía.
-2. Envolverla si expone más de lo que el proyecto necesita.
-3. Mapear sus errores a errores propios.
-4. Fijar la versión exacta o rango cerrado.
-5. Documentar en el `AGENTS.md` del módulo si su uso tiene particularidades.
+1. Envolverla si expone más de lo que el proyecto necesita.
+2. Mapear sus errores a errores propios.
+3. Documentar en el `AGENTS.md` del módulo si su uso tiene particularidades.
 
 ## 12. Comentarios
 

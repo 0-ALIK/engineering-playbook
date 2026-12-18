@@ -12,7 +12,7 @@ Objective: tests that protect business rules and real edges, without turning the
 | E2E | Controller + validation + HTTP errors | `tests/e2e/` | App running, few cases |
 
 Rule: **every business rule has exactly one test**, at the cheapest level where it can be tested.
-The same rule is not tested at three levels.
+The same rule is not tested at three levels. MCP tests are in [mcp.md §13](mcp.en.md#13-testing).
 
 ## 2. Pragmatic pyramid
 
@@ -88,12 +88,3 @@ npm run test:integration
 npm run test:e2e
 npm run test:watch
 ```
-
-## 9. MCP
-
-- Handler unit test with a fake API client: input, scope and output.
-- Contract: snapshot of `tools/list`, `resources/list` and `prompts/list`; unique names and non-empty descriptions.
-- Proxy: the handler forwards exactly the bearer and uses no other credential.
-- Auth matrix: no token, invalid, expired, missing scope, foreign organization, foreign resource, valid.
-- Integration: real MCP client with in-memory transport (`initialize`, `tools/call`).
-- stdio: subprocess that starts, responds to `initialize` and writes nothing else to stdout.

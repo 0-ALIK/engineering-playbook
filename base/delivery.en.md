@@ -31,27 +31,24 @@ The body explains the **why** when it is not obvious.
 - If it touches `platform/`, the impact on all modules is explained.
 - If it changes a public contract, it states who consumes it and how they migrate.
 - No mixed "review fix" commits: use fixup or squash.
-
-Checklist before requesting review:
-
-- [ ] Tests pass locally (unit + integration if applicable).
-- [ ] Lint and types without errors.
-- [ ] No secrets, `.env`, or credentials in the diff.
-- [ ] No unrelated changes.
-- [ ] Module `AGENTS.md` updated if a rule or a limit changed.
+- Before requesting review, the [definition of done](#7-definition-of-done) is met.
 
 ## 4. Contracts and APIs
 
+Applies to a module's public contract and to any exposed API (HTTP, integration events, MCP).
+
 - Additive: new optional field, new function, new endpoint. Same PR.
-- Breaking: rename/remove/change type. Requires a version (`v2`, `fieldV2`), a coexistence period, and notice.
-- A consumer must tolerate unknown new fields (do not break because of an extra field).
+- Breaking: rename, remove or change type. Requires a version (`v2`, `fieldV2`), a coexistence period,
+  consumer migration and notice in the PR.
 - Versioned contracts state the version and the retirement date of the previous one.
-- MCP tool, resource and prompt names and schemas are contracts: additive change or new version + snapshot.
+- A consumer must tolerate unknown new fields (do not break because of an extra field).
+- A contract is never changed "in passing" while fixing something else.
 
 ## 5. Dependencies
 
+- A new dependency justifies in the PR: the problem, the native alternative, the code it replaces.
+- Exact version or closed range.
 - Dependency updates in their own PR, never mixed with features.
-- A new dependency justifies: the problem, the native alternative, the code it replaces.
 - Lockfile always included in the PR.
 
 ## 6. Feature flags
@@ -62,10 +59,17 @@ Checklist before requesting review:
 
 ## 7. Definition of done
 
-A change is done when:
+This is the playbook's only closing checklist. `AGENTS.md` templates only add the items specific to
+the stack.
 
-1. It works and is covered by tests at the appropriate level.
-2. It respects module limits and the naming.
-3. It can be explained in two sentences without opening the diff.
-4. Another agent can find the change with a `grep` by the corresponding suffix.
-5. The module documentation reflects reality.
+- [ ] It works and new rules have tests at the appropriate level; tests pass locally.
+- [ ] Lint and types without errors.
+- [ ] The change is contained in one module (or the exception is justified in the PR).
+- [ ] Files and symbols follow suffixes and naming: another agent finds the change with a `grep`.
+- [ ] There are no imports of another module's internals.
+- [ ] Contracts are typed and validated at the edge.
+- [ ] No dependencies were added without justification.
+- [ ] No secrets, `.env`, credentials or unrelated changes in the diff.
+- [ ] No debug logs, ownerless TODOs or commented-out code.
+- [ ] The module `AGENTS.md` reflects reality (rules, limits, decisions).
+- [ ] The PR explains **what**, **why**, and **what was not** done, and can be summarized in two sentences.

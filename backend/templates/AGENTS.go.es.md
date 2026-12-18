@@ -105,7 +105,7 @@ No leer el playbook completo. Para cada tarea, abrir solo lo indicado:
 | Tests | `docs/playbook/ports/go.md` §14 |
 | Dudas de forma | `docs/playbook/examples/module-posts-go.md` |
 
-Regla: leer como máximo tres archivos antes de escribir código. Si la tarea no está en la tabla
+Regla: del playbook se abre solo lo que indica esta tabla. Si la tarea no está en la tabla
 o el contexto no alcanza, preguntar en vez de leer todo.
 
 ## Cómo trabajar

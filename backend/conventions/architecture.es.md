@@ -249,8 +249,7 @@ export async function deleteImage(key: string): Promise<void> { … }
 - Los errores de la librería se traducen a errores del proyecto.
 - La configuración se lee de `platform/configuration`, nunca de `process.env` dentro del adaptador.
 - Un adaptador puede subir a `platform/` cuando lo usa un segundo módulo (ver §3.1).
-- Agregar una dependencia requiere justificar en el PR: qué problema resuelve, qué alternativa nativa existe
-  y cuánto código propio reemplaza.
+- Agregar una dependencia sigue `delivery.md` §5.
 
 ## 10. Repositorios
 

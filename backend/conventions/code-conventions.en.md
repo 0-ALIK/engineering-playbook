@@ -152,13 +152,11 @@ export class PostNotFoundError extends AppError {
 
 Anywhere else: the library is not imported, the project adapter/function is imported.
 
-Rules when adding a dependency:
+When adding a dependency, in addition to `delivery.md` §5:
 
-1. Justify in the PR what it replaces and what native alternative existed.
-2. Wrap it if it exposes more than the project needs.
-3. Map its errors to your own errors.
-4. Pin the exact version or a closed range.
-5. Document in the module's `AGENTS.md` if its use has particularities.
+1. Wrap it if it exposes more than the project needs.
+2. Map its errors to your own errors.
+3. Document in the module's `AGENTS.md` if its use has particularities.
 
 ## 12. Comments
 
