@@ -14,6 +14,8 @@ La métrica principal no es cuántas capas existen, sino **cuánto contexto nece
 | --- | --- | --- |
 | [base/agents-first.md](base/agents-first.es.md) | Límites entre módulos, contratos, naming, presupuesto de contexto, trabajo en paralelo | Se trabaja con agentes o en paralelo |
 | [base/delivery.md](base/delivery.es.md) | Ramas, commits, PRs, contratos, dependencias y definición de terminado | Se integra o se cierra un cambio |
+| [base/http-contract.md](base/http-contract.es.md) | Formato JSON, DTOs de salida, paginación, errores, 409 y mutaciones | Se crea o se consume un endpoint |
+| [base/adr.md](base/adr.es.md) | Cuándo y cómo registrar una decisión de arquitectura | Se adopta algo fuera del default |
 
 ### Backend
 

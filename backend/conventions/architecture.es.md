@@ -18,7 +18,7 @@ la desviación se documenta en el `AGENTS.md` del proyecto y no cambia los lími
 | 9 | **Abstracciones justificadas** | Si no hay segundo caso de uso o segunda implementación, no se abstrae. |
 | 10 | **Optimización para agentes** | Nombres predecibles, archivos chicos, búsquedas por sufijo, cambios localizados. |
 
-Regla de oro: **agregar una capa, clase o interfaz requiere una razón escrita en el PR**. "Por consistencia" no es una razón.
+Regla de oro: **agregar una capa, clase o interfaz requiere un ADR** (ver `adr.md`). "Por consistencia" no es una razón.
 
 ## 2. Estilo: monolito modular
 
@@ -357,4 +357,4 @@ clases base para comandos/handlers, event sourcing, buses de comandos, capas `do
 microservicios por dominio, repositorios genéricos, `BaseRepository<T>`, `utils/` y `helpers/` genéricos,
 MCP embebido con acceso directo a DB, service accounts y tools CRUD genéricas.
 
-Son opciones válidas ante una necesidad concreta. Se adoptan con un ADR corto y se documentan en el `AGENTS.md`.
+Son opciones válidas ante una necesidad concreta. Se adoptan con un ADR (ver `adr.md`) enlazado desde el `AGENTS.md`.

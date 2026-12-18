@@ -21,8 +21,10 @@ No hay código de aplicación; `scripts/` solo contiene tooling de sincronizaci�
 ```text
 README.md                    # índice y cómo arrancar un proyecto
 base/                        # se copia a ambos lados
-├── agents-first.{es,en}.md  # límites, naming, contexto, paralelismo, DoD
-└── delivery.{es,en}.md      # ramas, commits, PRs, contratos
+├── agents-first.{es,en}.md  # límites, naming, contexto, paralelismo
+├── delivery.{es,en}.md      # ramas, commits, PRs, contratos, definición de terminado
+├── http-contract.{es,en}.md # contrato HTTP entre backend y frontend
+└── adr.{es,en}.md           # decisiones de arquitectura
 backend/
 ├── conventions/
 │   ├── architecture.{es,en}.md      # principios, estructura, responsabilidades, eventos

@@ -18,7 +18,7 @@ the deviation is documented in the project's `AGENTS.md` and does not change the
 | 9 | **Justified abstractions** | If there is no second use case or second implementation, do not abstract. |
 | 10 | **Optimization for agents** | Predictable names, small files, suffix-based searches, localized changes. |
 
-Golden rule: **adding a layer, class or interface requires a written reason in the PR**. "For consistency" is not a reason.
+Golden rule: **adding a layer, class or interface requires an ADR** (see `adr.md`). "For consistency" is not a reason.
 
 ## 2. Style: modular monolith
 
@@ -357,4 +357,4 @@ base classes for commands/handlers, event sourcing, command buses, `domain/appli
 microservices per domain, generic repositories, `BaseRepository<T>`, generic `utils/` and `helpers/`,
 embedded MCP with direct DB access, service accounts and generic CRUD tools.
 
-They are valid options given a concrete need. They are adopted with a short ADR and documented in `AGENTS.md`.
+They are valid options given a concrete need. They are adopted with an ADR (see `adr.md`) linked from `AGENTS.md`.
