@@ -107,4 +107,4 @@ El cuerpo de la respuesta es la fuente de verdad: el cliente no hace un GET desp
 | --- | --- |
 | Mismo body | La respuesta original, sin ejecutar de nuevo |
 | Otro body | 422 `IDEMPOTENCY_KEY_REUSED` |
-| Primera ejecución en curso | 409 `IDEMPOTENCY_KEY_IN_PROGRESS` |
+| Primera ejecución en curso | 409 `IDEMPOTENCY_KEY_IN_PROGRESS`, sin `current`; el cliente reintenta luego con la misma key |

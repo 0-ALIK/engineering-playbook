@@ -12,7 +12,7 @@ en este framework. Todo lo que no se menciona acá sigue vigente tal cual.
 - DTOs: `class-validator` + `class-transformer`
 - ORM: `drizzle-orm`
 - Eventos: `@nestjs/event-emitter` (`EventEmitter2`)
-- Variables de entorno: `joi`
+- Variables de entorno: `joi` + `@nestjs/config`
 - Tests: `jest` + `supertest`
 
 ## 1. Desviaciones respecto del playbook
@@ -30,7 +30,7 @@ límites entre capas y módulos no cambian.
 | Repos y adaptadores | Funciones | Clases `@Injectable()` con métodos |
 | DTOs de entrada | Tipo plano + schema | Clase con decoradores de `class-validator` |
 | Entidades de persistencia | Modelo del dominio | `<agregado>.table.ts` de drizzle, mapeada en el repo |
-| Config | Validador estándar | `joi` sobre `process.env` |
+| Config | Validador estándar | `joi` sobre `process.env`; `@nestjs/config` lo expone a librerías de Nest |
 | Contrato público | `index.ts` con funciones, DTOs y eventos | `index.ts` re-exporta el `@Module`, DTOs y eventos; `exports` es el contrato en runtime |
 
 Lo que **no** cambia: un archivo por caso de uso, sufijos, límites de módulo, contrato público
@@ -290,7 +290,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     if (error instanceof AppError) {
       return res.status(statusByKind[error.kind]).json({
-        error: { code: error.code, message: error.message, requestId, details: error.details },
+        error: { code: error.code, message: error.message, requestId, details: error.details, current: error.current },
       });
     }
 
@@ -545,7 +545,7 @@ export {
 
 | Área | En NestJS |
 | --- | --- |
-| `platform/configuration` | `joi` valida `process.env` una vez; exporta `config` tipado |
+| `platform/configuration` | `joi` valida `process.env` una vez; exporta `config` tipado y `ConfigurationModule` |
 | `platform/database` | Pool, cliente drizzle, `Database`, migraciones |
 | `platform/events` | `EventEmitterModule` + `EventBus` |
 | `platform/http` | `ValidationPipe`, filtro global, health checks |
@@ -571,15 +571,33 @@ export const envSchema = Joi.object({
 // platform/configuration/config.ts
 import { envSchema } from './env.schema';
 
-const { error, value } = envSchema.validate(process.env, { abortEarly: false });
-if (error) throw new Error(`Configuración inválida: ${error.message}`);
+export function validateEnv(env: Record<string, unknown>) {
+  const { error, value } = envSchema.validate(env, { abortEarly: false });
+  if (error) throw new Error(`Configuración inválida: ${error.message}`);
+  return value;
+}
+
+const env = validateEnv(process.env);
 
 export const config = Object.freeze({
-  env: value.NODE_ENV,
-  port: value.PORT,
-  databaseUrl: value.DATABASE_URL,
-  jwtSecret: value.JWT_SECRET,
+  env: env.NODE_ENV,
+  port: env.PORT,
+  databaseUrl: env.DATABASE_URL,
+  jwtSecret: env.JWT_SECRET,
 });
+```
+
+```ts
+// platform/configuration/configuration.module.ts
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { validateEnv } from './config';
+
+@Module({
+  imports: [ConfigModule.forRoot({ ignoreEnvFile: true, validate: validateEnv })],
+  exports: [ConfigModule],
+})
+export class ConfigurationModule {}
 ```
 
 ```ts
@@ -612,7 +630,10 @@ async function bootstrap() {
 
 - `process.env` se lee **solo** en `platform/configuration`. Ningún módulo lo toca.
 - Sin valor por defecto para secretos: si falta `JWT_SECRET`, la app no arranca.
-- `config` es inmutable y tipado; los módulos importan ese objeto, no `ConfigService` disperso.
+- `config` es inmutable y tipado; los módulos de dominio importan ese objeto y no inyectan `ConfigService`.
+- `@nestjs/config` existe para librerías de Nest que piden `ConfigService` en `forRootAsync` (JWT, colas):
+  importan `ConfigurationModule`, sin `isGlobal`. Usa la misma validación (`validateEnv`).
+- El `.env` local se carga antes del proceso (`node --env-file=.env`); `ConfigModule` no lee archivos.
 - `main.ts` no tiene lógica de negocio ni registra providers a mano.
 
 ## 11. Tests

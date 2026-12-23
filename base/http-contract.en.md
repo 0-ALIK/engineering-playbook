@@ -107,4 +107,4 @@ The response body is the source of truth: the client does not issue a GET afterw
 | --- | --- |
 | Same body | The original response, without executing again |
 | Different body | 422 `IDEMPOTENCY_KEY_REUSED` |
-| First execution in progress | 409 `IDEMPOTENCY_KEY_IN_PROGRESS` |
+| First execution in progress | 409 `IDEMPOTENCY_KEY_IN_PROGRESS`, without `current`; the client retries later with the same key |

@@ -125,7 +125,8 @@ export const listProjectsTool = defineTool({
 - `input` validado en el borde; el handler no revalida.
 - El handler llama al API client con `ctx.token`; no importa repos, ORM ni comandos.
 - Anotaciones: `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`.
-- Escrituras idempotentes cuando el cliente pueda reintentar (`idempotencyKey` o clave natural).
+- Una tool de escritura que el cliente puede reintentar recibe `idempotencyKey` en el input y lo
+  reenvía al API como header `Idempotency-Key` (ver `http-contract.md` §7).
 - Acciones destructivas: `destructiveHint: true`, confirmación explícita y auditoría.
 - No se expone CRUD genérico por tabla. Se expone un caso de uso curado.
 
