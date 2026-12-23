@@ -78,7 +78,8 @@ Request: `GET /api/projects?page=1&limit=20`.
 A 409 means the client's copy is stale: another user changed the resource or its state no longer
 allows the operation.
 
-- Every write on a resource with a `version` sends the `version` the client has.
+- Every write on a resource with a `version` sends the `version` the client has. If missing, 422.
+  Which resources carry `version` is declared in the backend module's `AGENTS.md`.
 - If the use case already loaded the resource, the 409 includes it in `error.current` with the
   resource's same output DTO.
 - If the resource no longer exists, the response is 404, not 409.
@@ -99,3 +100,11 @@ The response body is the source of truth: the client does not issue a GET afterw
 
 - `Authorization: Bearer <token>` on every authenticated request.
 - Every response includes `X-Request-Id`; the error repeats it in `requestId`.
+- `Idempotency-Key: <uuid>` on writes with an external effect or that the client retries on its own. The
+  client generates the key once per intent and reuses it on every retry.
+
+| Repeated key | Response |
+| --- | --- |
+| Same body | The original response, without executing again |
+| Different body | 422 `IDEMPOTENCY_KEY_REUSED` |
+| First execution in progress | 409 `IDEMPOTENCY_KEY_IN_PROGRESS` |

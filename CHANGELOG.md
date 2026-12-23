@@ -7,6 +7,17 @@ Cambios del playbook que afectan a los proyectos que lo vendorizan. La entrada m
   `docs/playbook/VERSION.md` del proyecto.
 - Correcciones de redacción que no cambian reglas no se registran.
 
+## 2026-12-23
+
+- BREAKING (backend): nuevo `concurrency.md`. La condición de una escritura va en el `where` de la misma
+  sentencia; 0 filas se resuelve con relectura (404 o 409 con `current`). El ejemplo cambia
+  `updateStatus` por `transitionStatus(id, organizationId, from, to)`.
+- base: `http-contract.md` §7 agrega `Idempotency-Key`, obligatorio solo con efecto externo o
+  clientes que reintentan solos. Sin `version` en un recurso que la exige, 422.
+- backend: el `AGENTS.md` de módulo agrega la sección "Concurrencia"; un error `conflict` puede
+  llevar `current`.
+- frontend: sin doble envío mientras una mutación está en vuelo.
+
 ## 2026-12-18
 
 - BREAKING (base): nuevo `http-contract.md`. JSON en camelCase, DTOs de salida obligatorios con mapper

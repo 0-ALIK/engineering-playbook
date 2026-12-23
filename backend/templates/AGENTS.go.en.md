@@ -98,6 +98,7 @@ Do not read the whole playbook. For each task, open only what is indicated:
 | Add a command or query | `docs/playbook/ports/go.md` §7 |
 | HTTP handler, errors or validation | `docs/playbook/ports/go.md` §6, §8, §10 |
 | Persistence or transaction | `docs/playbook/ports/go.md` §9 |
+| Concurrent write, uniqueness or idempotency | `docs/playbook/conventions/concurrency.md` |
 | Events or listeners | `docs/playbook/ports/go.md` §11 |
 | Authorization: scopes, organization, ownership | `docs/playbook/conventions/architecture.md` §11 |
 | Endpoint response, errors or pagination | `docs/playbook/conventions/http-contract.md` |

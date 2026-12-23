@@ -72,6 +72,16 @@ They consume use cases, DTOs and events; they do not import handlers or reposito
 
 Other modules' tables are neither read nor written.
 
+## Concurrency
+
+| Write | Technique (see `docs/playbook/conventions/concurrency.md`) |
+| --- | --- |
+| {{Publish post}} | {{`update … where status = 'draft'`}} |
+| {{Edit post}} | {{`version`}} |
+| {{Create with slug}} | {{`unique (organization_id, slug)`}} |
+
+Resources with `version`: {{none}}. Operations with `Idempotency-Key`: {{none}}.
+
 ## MCP
 
 Only if the module exposes MCP; otherwise, delete this section.

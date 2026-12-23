@@ -340,7 +340,8 @@ For critical distributed messaging: idempotency by `eventId`, retries with backo
 
 - One use case = one transaction when it touches more than one table.
 - The transaction is opened in the command through the `platform/database` helper and passed to the repo functions.
-- Concurrency: optimistic locking (`version`) or a database constraint. No "check then write" without control.
+- Concurrency: the condition goes in the write's `where`, never in a previous `select`. Technique per case
+  in [concurrency.md](concurrency.en.md).
 - Rules the database can guarantee (unique, FK, check) **are guaranteed in the database**, not in code.
 - On failure, it is rolled back and a domain error is returned; no partial state is left.
 

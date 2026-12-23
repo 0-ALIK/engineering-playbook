@@ -30,6 +30,7 @@ backend/
 ├── conventions/
 │   ├── architecture.{es,en}.md      # principios, estructura, responsabilidades, eventos
 │   ├── code-conventions.{es,en}.md  # sufijos, código, DTOs, errores, config, terceros
+│   ├── concurrency.{es,en}.md       # escrituras condicionales, version, unicidad, idempotencia
 │   ├── mcp.{es,en}.md               # MCP proxy, auth, tools, resources, prompts
 │   └── testing.{es,en}.md           # niveles, dobles, integración
 ├── templates/

@@ -64,6 +64,7 @@ export function aPost(overrides: Partial<Post> = {}): Post {
 - Las migraciones se aplican desde cero: así se detecta una migración rota.
 - Cada test corre en una transacción que se revierte, o con datos aislados por ID.
 - Se prueban constraints y transacciones de verdad: único, FK, rollback.
+- Escrituras condicionales y llamadas en paralelo: ver [concurrency.md §7](concurrency.es.md#7-tests).
 
 ## 6. Qué no se testea
 

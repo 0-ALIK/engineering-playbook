@@ -64,6 +64,7 @@ export interface PostPhoto {
 ```ts
 // post.errors.ts
 import { AppError } from '@platform/errors/app-error';
+import type { PostResponseDto } from './dtos/post-response.dto';
 
 export class PostNotFoundError extends AppError {
   readonly code = 'POST_NOT_FOUND';
@@ -76,7 +77,7 @@ export class PostNotFoundError extends AppError {
 export class PostAlreadyPublishedError extends AppError {
   readonly code = 'POST_ALREADY_PUBLISHED';
   readonly kind = 'conflict';
-  constructor(id: string) {
+  constructor(id: string, readonly current?: PostResponseDto) {
     super(`Post ${id} is already published`);
   }
 }
@@ -179,8 +180,19 @@ export async function insert(post: Post): Promise<void> {
   );
 }
 
-export async function updateStatus(id: string, status: Post['status']): Promise<void> {
-  await db.query('update posts set status = $2 where id = $1', [id, status]);
+export async function transitionStatus(
+  id: string,
+  organizationId: string,
+  from: Post['status'],
+  to: Post['status'],
+): Promise<Post | null> {
+  return db.queryOne<Post>(                          // the condition goes in the where
+    `update posts set status = $4
+      where id = $1 and organization_id = $2 and status = $3
+  returning id, organization_id as "organizationId", author_id as "authorId", title, status,
+            created_at as "createdAt"`,
+    [id, organizationId, from, to],
+  );
 }
 
 export async function addPhoto(photo: PostPhoto): Promise<void> {
@@ -287,7 +299,7 @@ export async function createPost(input: CreatePostDto, actor: Actor): Promise<Po
 import { publish } from '@platform/events/bus';
 import type { Actor } from '@platform/security/actor';
 import * as repo from '../post.repo';
-import { PostNotFoundError } from '../post.errors';
+import { PostAlreadyPublishedError, PostNotFoundError } from '../post.errors';
 import { assertCanPublish } from '../services/post-publication.service';
 import { toPostResponse, type PostResponseDto } from '../dtos/post-response.dto';
 import { PostPublishedEvent } from '../post.events';
@@ -297,11 +309,17 @@ export async function publishPost(postId: string, actor: Actor): Promise<PostRes
   if (!post) throw new PostNotFoundError(postId);
 
   const photos = await repo.findPhotos(postId);
-  assertCanPublish(post, photos, actor.userId);      // rule
-  await repo.updateStatus(postId, 'published');      // persistence
+  assertCanPublish(post, photos, actor.userId);      // rule: clear error in the common case
+
+  const published = await repo.transitionStatus(postId, actor.organizationId, 'draft', 'published');
+  if (!published) {                                  // another request won: re-read
+    const current = await repo.findById(postId, actor.organizationId);
+    if (!current) throw new PostNotFoundError(postId);
+    throw new PostAlreadyPublishedError(postId, toPostResponse(current, photos));
+  }
   await publish(PostPublishedEvent, { postId, publishedAt: new Date().toISOString() });
 
-  return toPostResponse({ ...post, status: 'published' }, photos);
+  return toPostResponse(published, photos);
 }
 ```
 
@@ -546,6 +564,8 @@ startServer(config.port);
 - Business rule in a pure service; the command only orchestrates.
 - Errors with a semantic `kind`, without HTTP statuses in the domain.
 - `actor` from the token: the organization filters in the repo and authorship is validated in the service.
+- State transition with the condition in the `where`: two simultaneous requests publish only once
+  (see `concurrency.md`).
 - Read repo with an explicit projection and a `page`/`limit`/`total` paginated response.
 - Adapter that isolates the SDK: changing it does not touch the rest of the module.
 - Controller without logic: declares scopes, validates and delegates.

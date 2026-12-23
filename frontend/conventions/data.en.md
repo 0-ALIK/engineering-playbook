@@ -90,6 +90,10 @@ Rules:
   on error; it is documented in the module.
 - **A conflict uses the server's state.** On a 409 the local copy is replaced with `error.current`
   (see `http-contract.md` §5) and the user is informed. The mutation is not retried on its own.
+- **No double submit.** While a mutation is in flight, the control that triggers it is disabled and
+  the widget ignores a second gesture (`if (saving) return`).
+- **Automatic retry with a key.** If the client retries on its own (offline queue), it generates the
+  `Idempotency-Key` once per intent and reuses it (see `http-contract.md` §7).
 
 ## 5. Allowed refetch
 

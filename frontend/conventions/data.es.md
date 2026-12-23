@@ -90,6 +90,10 @@ Reglas:
   ante error; se documenta en el módulo.
 - **Un conflicto usa el estado del servidor.** Ante un 409 se reemplaza la copia local con
   `error.current` (ver `http-contract.md` §5) y se informa al usuario. No se reintenta la mutación sola.
+- **Sin doble envío.** Mientras una mutación está en vuelo, el control que la dispara se deshabilita y
+  el widget ignora un segundo gesto (`if (saving) return`).
+- **Reintento automático con key.** Si el cliente reintenta solo (cola offline), genera la
+  `Idempotency-Key` una vez por intención y la reutiliza (ver `http-contract.md` §7).
 
 ## 5. Refetch permitido
 

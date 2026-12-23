@@ -85,6 +85,16 @@ Solo si el módulo expone MCP; si no, borrar esta sección.
 No se leen ni escriben tablas de otros módulos. Si hace falta un dato ajeno, se consume un evento
 o se usa una query pública del otro módulo.
 
+## Concurrencia
+
+| Escritura | Técnica (ver `docs/playbook/conventions/concurrency.md`) |
+| --- | --- |
+| {{Publicar post}} | {{`update … where status = 'draft'`}} |
+| {{Editar post}} | {{`version`}} |
+| {{Crear con slug}} | {{`unique (organization_id, slug)`}} |
+
+Recursos con `version`: {{ninguno}}. Operaciones con `Idempotency-Key`: {{ninguna}}.
+
 ## Reglas de negocio
 
 - {{Un post no se publica sin al menos una foto.}}

@@ -98,6 +98,7 @@ No leer el playbook completo. Para cada tarea, abrir solo lo indicado:
 | Agregar un comando o query | `docs/playbook/ports/go.md` §7 |
 | Handler HTTP, errores o validación | `docs/playbook/ports/go.md` §6, §8, §10 |
 | Persistencia o transacción | `docs/playbook/ports/go.md` §9 |
+| Escritura concurrente, unicidad o idempotencia | `docs/playbook/conventions/concurrency.md` |
 | Eventos o listeners | `docs/playbook/ports/go.md` §11 |
 | Autorización: scopes, organización, ownership | `docs/playbook/conventions/architecture.md` §11 |
 | Respuesta, errores o paginación de un endpoint | `docs/playbook/conventions/http-contract.md` |

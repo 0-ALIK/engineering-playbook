@@ -117,6 +117,8 @@ export class PostNotFoundError extends AppError {
   (`not_found` 404, `conflict` 409, `invalid` 422, `forbidden` 403) and builds the body of
   `http-contract.md` §4. The domain does not know HTTP statuses and `platform/` does not know each module's `code`.
 - HTTP codes are not used in the domain; `throw new Error('something went wrong')` is not used.
+- A `conflict` error may carry `current`, the resource's output DTO; the edge returns it in
+  `error.current` (see [concurrency.md §4](concurrency.en.md#4-resolving-0-rows)).
 - Expected errors: not logged as errors, returned. Unexpected errors: logged with context and a generic 500 is returned.
 - No `try/catch` that swallows the exception. If it is caught, something is done with it.
 

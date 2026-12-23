@@ -23,6 +23,7 @@ La métrica principal no es cuántas capas existen, sino **cuánto contexto nece
 | --- | --- | --- |
 | [backend/conventions/architecture.md](backend/conventions/architecture.es.md) | Principios, organización, estructura de módulo, responsabilidades, eventos, migraciones | Se crea un módulo o se decide dónde va algo |
 | [backend/conventions/code-conventions.md](backend/conventions/code-conventions.es.md) | Sufijos, tipos, DTOs, errores, configuración, terceros | Se escribe código nuevo |
+| [backend/conventions/concurrency.md](backend/conventions/concurrency.es.md) | Condiciones de carrera: escrituras condicionales, `version`, unicidad e idempotencia | Una escritura depende de un estado previo o puede repetirse |
 | [backend/conventions/testing.md](backend/conventions/testing.es.md) | Niveles, dobles, integración y cobertura | Se agrega o cambia comportamiento |
 | [backend/conventions/mcp.md](backend/conventions/mcp.es.md) | MCP proxy, auth, tools, resources, prompts, transporte y testing | Se expone el backend por MCP |
 | [backend/templates/AGENTS.md](backend/templates/AGENTS.es.md) | Plantilla de `AGENTS.md` raíz | Se inicia un proyecto backend |

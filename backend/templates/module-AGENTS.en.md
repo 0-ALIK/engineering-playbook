@@ -85,6 +85,16 @@ Only if the module exposes MCP; otherwise, delete this section.
 Other modules' tables are neither read nor written. If data from another module is needed, an event
 is consumed or a public query of the other module is used.
 
+## Concurrency
+
+| Write | Technique (see `docs/playbook/conventions/concurrency.md`) |
+| --- | --- |
+| {{Publish post}} | {{`update … where status = 'draft'`}} |
+| {{Edit post}} | {{`version`}} |
+| {{Create with slug}} | {{`unique (organization_id, slug)`}} |
+
+Resources with `version`: {{none}}. Operations with `Idempotency-Key`: {{none}}.
+
 ## Business rules
 
 - {{A post is not published without at least one photo.}}

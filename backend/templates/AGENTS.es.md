@@ -107,6 +107,7 @@ No leer el playbook completo. Para cada tarea, abrir solo lo indicado:
 | Crear un módulo | `docs/playbook/conventions/architecture.md` §4–5 |
 | Agregar un comando o query | `docs/playbook/conventions/architecture.md` §7 |
 | Persistencia, transacciones o migración | `docs/playbook/conventions/architecture.md` §10, §13 |
+| Escritura concurrente, unicidad o idempotencia | `docs/playbook/conventions/concurrency.md` |
 | Eventos o listeners | `docs/playbook/conventions/architecture.md` §12 |
 | Autorización: scopes, organización, ownership | `docs/playbook/conventions/architecture.md` §11 |
 | Respuesta, errores o paginación de un endpoint | `docs/playbook/conventions/http-contract.md` |

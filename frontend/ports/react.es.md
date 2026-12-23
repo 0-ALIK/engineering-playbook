@@ -181,6 +181,7 @@ export function ProjectHeaderWidget({ project }: { project: Project }) {
   const [saving, setSaving] = useState(false);
 
   async function onRename(name: string) {
+    if (saving) return;                                 // sin doble envío
     setSaving(true);
     try {
       await rename(project, name);

@@ -340,7 +340,8 @@ Para mensajería distribuida crítica: idempotencia por `eventId`, reintentos co
 
 - Un caso de uso = una transacción cuando toca más de una tabla.
 - La transacción se abre en el comando mediante el helper de `platform/database` y se pasa a las funciones del repo.
-- Concurrencia: optimistic locking (`version`) o restricción en base. No "verificar y luego escribir" sin control.
+- Concurrencia: la condición va en el `where` de la escritura, nunca en un `select` previo. Técnica por caso
+  en [concurrency.md](concurrency.es.md).
 - Reglas que la base puede garantizar (único, FK, check) **se garantizan en la base**, no en código.
 - Ante fallo, se revierte y se devuelve un error de dominio; no se deja estado parcial.
 

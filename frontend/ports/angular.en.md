@@ -108,6 +108,7 @@ export class ProjectHeaderWidget {
   readonly saving = signal(false);
 
   async rename(name: string): Promise<void> {
+    if (this.saving()) return;                         // no double submit
     this.saving.set(true);
     try {
       await this.projectService.rename(this.project(), name);

@@ -64,6 +64,7 @@ export function aPost(overrides: Partial<Post> = {}): Post {
 - Migrations are applied from scratch: that is how a broken migration is detected.
 - Each test runs in a transaction that is rolled back, or with data isolated by ID.
 - Constraints and transactions are tested for real: unique, FK, rollback.
+- Conditional writes and parallel calls: see [concurrency.md §7](concurrency.en.md#7-tests).
 
 ## 6. What is not tested
 

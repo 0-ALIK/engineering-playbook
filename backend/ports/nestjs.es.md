@@ -359,8 +359,21 @@ export class PostRepo {
     await this.db.client.insert(postsTable).values(post);
   }
 
-  async updateStatus(id: string, status: Post['status']): Promise<void> {
-    await this.db.client.update(postsTable).set({ status }).where(eq(postsTable.id, id));
+  async transitionStatus(
+    id: string,
+    organizationId: string,
+    from: Post['status'],
+    to: Post['status'],
+  ): Promise<Post | null> {
+    const [row] = await this.db.client
+      .update(postsTable)
+      .set({ status: to })
+      .where(
+        and(eq(postsTable.id, id), eq(postsTable.organizationId, organizationId), eq(postsTable.status, from)),
+      )
+      .returning();
+
+    return row ? toPost(row) : null;
   }
 }
 
@@ -397,12 +410,16 @@ const rows = await this.db.client
 
 - Transacciones: `this.db.transaction(async (tx) => …)`. Los métodos del repo que participan
   reciben `tx` como último parámetro. No se usan decoradores `@Transactional` de terceros.
+- Escrituras condicionales: la condición va en `.where()` y se usa `.returning()`. Sin fila, el
+  comando relee y lanza `not_found` o `conflict` (ver `concurrency.md` §4).
+- Unicidad: `platform/database` expone `isUniqueViolation(error)` (código `23505`); el repo la captura
+  y lanza el error `conflict` del módulo. Nunca un `select` previo para comprobarla.
 - Migraciones: generadas por `drizzle-kit` en `platform/database/migrations`.
 - `drizzle.config.ts` (raíz del repo, tooling) apunta a las tablas de los módulos:
   `schema: './src/**/*.table.ts'`. Si la versión de drizzle-kit no soporta glob, un
   `drizzle.schema.ts` en la raíz las re-exporta; es tooling, no runtime.
 - `platform/database` **no** importa módulos: expone `Database` y el cliente. Solo aloja tablas
-  técnicas compartidas (outbox, migraciones), nunca tablas de dominio.
+  técnicas compartidas (outbox, `idempotency_keys`, migraciones), nunca tablas de dominio.
 - El cliente y el pool se crean una vez en `platform/database/database.module.ts`; nunca en un repo.
 
 ## 8. Eventos
@@ -690,6 +707,7 @@ await mcp.startStdio();
 - [ ] Errores del módulo en `<agregado>.errors.ts`.
 - [ ] Tablas drizzle en `<agregado>.table.ts`; el repo mapea fila → modelo.
 - [ ] Repo y read-repo como providers separados.
+- [ ] Escrituras con la condición en `.where()`; ninguna depende de un `select` previo.
 - [ ] SDK externo solo dentro de `adapters/`.
 - [ ] `exports` y `index.ts` con lo mínimo.
 - [ ] Sin `@nestjs/cqrs`, `@Global()` ni `forwardRef`.

@@ -72,6 +72,16 @@ Consumen casos de uso, DTOs y eventos; no importan handlers ni repositorios.
 
 No se leen ni escriben tablas de otros módulos.
 
+## Concurrencia
+
+| Escritura | Técnica (ver `docs/playbook/conventions/concurrency.md`) |
+| --- | --- |
+| {{Publicar post}} | {{`update … where status = 'draft'`}} |
+| {{Editar post}} | {{`version`}} |
+| {{Crear con slug}} | {{`unique (organization_id, slug)`}} |
+
+Recursos con `version`: {{ninguno}}. Operaciones con `Idempotency-Key`: {{ninguna}}.
+
 ## MCP
 
 Solo si el módulo expone MCP; si no, borrar esta sección.

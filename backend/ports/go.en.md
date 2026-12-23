@@ -390,6 +390,7 @@ package posts
 
 import (
     "context"
+    "errors"
 
     "github.com/jackc/pgx/v5"
     "github.com/jackc/pgx/v5/pgconn"
@@ -417,11 +418,32 @@ func (r *PostRepository) Insert(ctx context.Context, post Post) error {
         post.ID, post.OrganizationID, post.AuthorID, post.Title, string(post.Status), post.CreatedAt)
     return err
 }
+
+func (r *PostRepository) TransitionStatus(ctx context.Context, id, organizationID string, from, to PostStatus) (*Post, error) {
+    var post Post
+    err := r.db.QueryRow(ctx,
+        `UPDATE posts SET status = $4
+          WHERE id = $1 AND organization_id = $2 AND status = $3
+      RETURNING id, organization_id, author_id, title, status, created_at`,
+        id, organizationID, string(from), string(to)).
+        Scan(&post.ID, &post.OrganizationID, &post.AuthorID, &post.Title, &post.Status, &post.CreatedAt)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return nil, nil // the condition did not hold: the command re-reads
+    }
+    if err != nil {
+        return nil, err
+    }
+    return &post, nil
+}
 ```
 
 - Parameterized SQL always.
 - The repo does not decide business rules.
 - Transactions: opened in the command and the `pgx.Tx` is passed to the repo methods.
+- Conditional writes: the condition goes in the `WHERE` and `RETURNING` is used. Without a row, the
+  command re-reads and returns `NotFound` or `Conflict` (see `concurrency.md` §4).
+- Uniqueness: a `*pgconn.PgError` with `Code == "23505"` is translated into a module `Conflict` error
+  with `errors.As`. Never a previous `SELECT` to check it.
 - `PostReadRepository` implements `PostReader` with projections; it does not rebuild the aggregate.
 
 ## 10. Errors
@@ -444,6 +466,7 @@ type AppError struct {
     Message string
     Kind    Kind
     Err     error
+    Current any // resource output DTO on a Conflict; the edge returns it in error.current
 }
 
 func (e *AppError) Error() string { return e.Message }
@@ -720,6 +743,7 @@ func TestPostResponseKeys(t *testing.T) {
 - [ ] Explicit dependencies; no global variables.
 - [ ] Errors wrapped with `%w` and mapped with `errors.As`.
 - [ ] Parameterized SQL; transaction when there is more than one write.
+- [ ] Writes with the condition in the `WHERE`; none depends on a previous `SELECT`.
 - [ ] Handler without logic: decodes, validates, delegates, maps.
 - [ ] Models without transport tags or business methods.
 - [ ] Event published after the commit.
