@@ -687,6 +687,31 @@ func TestCreatePost(t *testing.T) {
 - `httptest` para handlers; `-race` en CI.
 - Integración de repos contra Postgres efímero.
 - Contrato MCP con snapshot de tools/resources/prompts y matriz de auth.
+- Cada mapper de salida fija las claves del JSON: un campo nuevo no sale sin cambiar el test.
+
+```go
+// internal/posts/post_response_test.go
+func TestPostResponseKeys(t *testing.T) {
+    raw, err := json.Marshal(toPostResponse(Post{CreatedAt: time.Now()}))
+    if err != nil {
+        t.Fatal(err)
+    }
+    var fields map[string]any
+    if err := json.Unmarshal(raw, &fields); err != nil {
+        t.Fatal(err)
+    }
+
+    got := make([]string, 0, len(fields))
+    for key := range fields {
+        got = append(got, key)
+    }
+    slices.Sort(got)
+    want := []string{"authorId", "createdAt", "id", "status", "title"}
+    if !slices.Equal(got, want) {
+        t.Errorf("keys = %v, want %v", got, want)
+    }
+}
+```
 
 ## 15. Checklist
 

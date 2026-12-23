@@ -619,6 +619,15 @@ await command.execute(input, actor);
 - E2E: `Test.createTestingModule({ imports: [AppModule] })` + `supertest`, solo caminos críticos.
 - `overrideProvider` únicamente para adaptadores externos en integración.
 - Un test no debe necesitar el `AppModule` para probar una regla.
+- Cada mapper de salida fija sus claves: una columna nueva no sale sin cambiar el test.
+
+```ts
+// dtos/post-response.dto.spec.ts
+it('expone solo las claves del contrato', () => {
+  const response = toPostResponse(aPost());
+  expect(Object.keys(response).sort()).toEqual(['authorId', 'createdAt', 'id', 'photos', 'status', 'title']);
+});
+```
 
 ## 12. MCP
 

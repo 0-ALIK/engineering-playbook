@@ -619,6 +619,15 @@ await command.execute(input, actor);
 - E2E: `Test.createTestingModule({ imports: [AppModule] })` + `supertest`, critical paths only.
 - `overrideProvider` only for external adapters in integration.
 - A test should not need `AppModule` to test a rule.
+- Each output mapper pins its keys: a new column does not leak without changing the test.
+
+```ts
+// dtos/post-response.dto.spec.ts
+it('exposes only the contract keys', () => {
+  const response = toPostResponse(aPost());
+  expect(Object.keys(response).sort()).toEqual(['authorId', 'createdAt', 'id', 'photos', 'status', 'title']);
+});
+```
 
 ## 12. MCP
 

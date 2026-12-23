@@ -51,7 +51,8 @@ function Write-PlaceholderWarning {
   if ($pending) {
     if ($Lang -eq 'es') { Write-Warning 'AGENTS.md tiene placeholders sin completar:' }
     else { Write-Warning 'AGENTS.md has unfilled placeholders:' }
-    $pending | ForEach-Object { Write-Warning ("  line {0}: {1}" -f $_.LineNumber, $_.Line.Trim()) }
+    $LineLabel = if ($Lang -eq 'es') { 'línea' } else { 'line' }
+    $pending | ForEach-Object { Write-Warning ("  {0} {1}: {2}" -f $LineLabel, $_.LineNumber, $_.Line.Trim()) }
   }
 }
 
@@ -238,7 +239,7 @@ playbook repository. Local changes to these files are lost on the next sync.
 "@
 }
 
-[System.IO.File]::WriteAllText((Join-Path $DocsRoot 'VERSION.md'), $Version, $Utf8NoBom)
+[System.IO.File]::WriteAllText((Join-Path $DocsRoot 'VERSION.md'), $Version + "`n", $Utf8NoBom)
 
 $AgentsPath = Join-Path $Target 'AGENTS.md'
 $agentsExists = Test-Path -LiteralPath $AgentsPath
